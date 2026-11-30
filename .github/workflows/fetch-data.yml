@@ -1,0 +1,40 @@
+name: fetch-data
+
+# 手動実行で YouTube Data API から data/videos.json を再生成し、差分があればコミットする。
+# API キーはリポの Secrets「YOUTUBE_API_KEY」から渡す（ファイルには書かない）。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fetch-data
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate data/videos.json
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: python3 tools/fetch_videos.py --out data/videos.json
+
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- data/videos.json; then
+            echo "no changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/videos.json
+          git commit -m "Update data/videos.json"
+          git push
