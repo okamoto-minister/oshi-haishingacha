@@ -11,9 +11,11 @@ VTuber「子兎白にぃと」（YouTube [@KotoshiroNiito](https://www.youtube.c
 
 | パス | 内容 |
 | --- | --- |
-| `index.html` / `style.css` / `app.js` | ガチャ画面（1回引く・10連・図鑑） |
+| `index.html` / `style.css` / `app.js` | 画面（今日のおすすめ・1回引く・図鑑・過去のおすすめ） |
 | `data/videos.json` | カードデータ（事前生成した静的JSON） |
+| `data/recommendations.json` | 今日のおすすめ（運用ジョブが追記する静的JSON） |
 | `tools/fetch_videos.py` | データ生成スクリプト（YouTube Data API v3、標準ライブラリのみ） |
+| `tools/classify.py` | レア度ボーナス・シリーズ・メーカー／企画の判定（API 不要。単独でも再計算可） |
 | `.github/workflows/fetch-data.yml` | データ更新ワークフロー（手動実行） |
 
 ## データ更新の手順
@@ -24,13 +26,19 @@ VTuber「子兎白にぃと」（YouTube [@KotoshiroNiito](https://www.youtube.c
 
 ローカルで試す場合: `YOUTUBE_API_KEY=... python3 tools/fetch_videos.py --out data/videos.json`
 
-初回構築時点の `data/videos.json` はスキーマ確認用のサンプル（3件）です。Actions の初回実行で実データに置き換わります。
+API を使わずに分類だけやり直す場合: `python3 tools/classify.py --in data/videos.json --out data/videos.json`（集計も表示されます）
 
 ## データ仕様（`data/videos.json`）
 
 - `generatedAt`: 生成日時（ISO 8601）
 - `channel`: `{ id, handle, title }`
-- `videos[]`: `{ id, title, url, thumbnail, publishedAt, viewCount, durationSec, isLive, rarity }`
+- `seriesLabels`: `{ シリーズキー: 表示名 }`（作品・親シリーズの表示用）
+- `videos[]`: `{ id, title, url, thumbnail, publishedAt, viewCount, durationSec, isLive, rarity, baseRarity, bonus, series, seriesParent, maker, project }`
+  - `rarity`: 最終レア度（基本レア度＋ボーナス）。`baseRarity`: 再生数だけで決めた基本レア度
+  - `bonus`: 該当したボーナスのキー配列（`uta` / `guest` / `zensei`）
+  - `series`: 作品シリーズ（タイトル先頭の【】を正規化したもの。タグなしは `null`）
+  - `seriesParent`: 親シリーズ（作品シリーズの末尾の数字・漢数字を外した幹＋別名寄せ）
+  - `maker` / `project`: メーカー／企画（辞書に該当なしは `null`）
 
 ### 対象と Shorts の扱い（v1 の割り切り）
 
@@ -39,14 +47,48 @@ VTuber「子兎白にぃと」（YouTube [@KotoshiroNiito](https://www.youtube.c
 
 ### レア度
 
-再生数の順位（パーセンタイル）で付けます。再生数上位から:
+基本レア度は再生数の順位（パーセンタイル）で付けます。再生数上位から:
 
 | LR | UR | SSR | SR | R | N |
 | --- | --- | --- | --- | --- | --- |
 | 0.5% | 1.5% | 6% | 12% | 30% | 残り |
 
-計算は生成スクリプト側（`tools/fetch_videos.py` の `RARITY_TIERS`）にあります。実データを見て調整する場合はそこを変えます。
+次の条件に当てはまると1つにつき +1 ランク（上限 LR）:
+
+- `uta`: タイトルに「歌ってみた」を含む
+- `guest`: タイトルに「ゲスト」「コラボ」「凸」を含む、またはタイトル内の【】に「・」区切りで子兎白にぃと（蒼ヰにと）と他の名前が並ぶ
+- `zensei`: タイトルに「蒼ヰにと」（前世名義）を含む
+
+計算は `tools/classify.py`（`RARITY_TIERS` ほか）にあります。
+
+### シリーズ・メーカー・企画
+
+- 作品シリーズ: タイトル先頭の【】の中身を NFKC・#／＃除去・空白除去・英字小文字化で正規化。先頭の企画接頭辞（「1.4万人目指して!」「1.4万人めざして!」）は外してから判定。
+- 別名寄せ: まぜクラ（Minecraft とは別扱い）、ELDEN RING、Minecraft、Apex Legends、歌枠、雑談。
+- 親シリーズ: 作品シリーズの末尾の数字・漢数字を外した幹。別名寄せ: 深夜廻→夜廻、biohazard／バイオハザード系→バイオハザード、龍が如く系→龍が如く。
+- メーカー: 夜廻→日本一ソフトウェア、怪異症候群→墓場文庫。企画: まぜクラ、TGS（tgsgta／tgsrust）、1.4万人目指して!（シリーズがまぜクラの場合は「まぜクラ」を優先）。
+- 辞書は `tools/classify.py` の先頭にあり、増やせます。
 
 ### 抽選
 
-出現率（上表と同じ値）でレア度を決め、そのレア度のカードから均等に1枚選びます。データ中に1枚も無いレア度は抽選対象から外し、残りの出現率で按分します（サンプルデータのように枚数が少ない場合のため）。
+1回引くのみ（10連は SPEC-003 で廃止）。出現率（上表と同じ値）でレア度を決め、そのレア度のカードから均等に1枚選びます。データ中に1枚も無いレア度は抽選対象から外し、残りの出現率で按分します（サンプルデータのように枚数が少ない場合のため）。
+
+## 今日のおすすめ（`data/recommendations.json`）
+
+配列。各要素は次の形です。サイトは読むだけで、追記は運用ジョブが行います。
+
+```json
+[
+  {
+    "date": "2026-12-01",
+    "videoId": "XXXXXXXXXXX",
+    "title": "動画タイトル",
+    "reason": "紹介文",
+    "highlight": "見どころ（例: 1:23:45〜 ボス戦）。無ければ空文字"
+  }
+]
+```
+
+- `date` は日本時間の `YYYY-MM-DD`。`videoId` は `data/videos.json` の `id`。
+- 表示は「今日（JST）以前で最新の1件」を今日のおすすめ枠に、それ以外を「過去のおすすめ」に並べます。当日分が無ければ最新の過去分を表示し、ファイルが空・壊れている場合は空表示になります。
+- 未来の日付の要素は表示しません。

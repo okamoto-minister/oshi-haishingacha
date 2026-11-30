@@ -1,9 +1,10 @@
 // 子兎白にぃと配信ガチャ（ビルド不要の素の JS）
-// データは data/videos.json を読むだけ。所持記録は localStorage に保存し、サーバー送信はしない。
+// データは data/videos.json と data/recommendations.json を読むだけ。
+// 所持記録は localStorage に保存し、サーバー送信はしない。
 (function () {
   "use strict";
 
-  // レア度ごとの出現率（%）。生成スクリプトの枠と同じ値。
+  // レア度ごとの出現率（%）。レア度を決めてから、そのレア度の中から1件を均等に選ぶ。
   var RATES = [
     { rarity: "LR", rate: 0.5 },
     { rarity: "UR", rate: 1.5 },
@@ -13,11 +14,16 @@
     { rarity: "N", rate: 50 }
   ];
   var ORDER = RATES.map(function (r) { return r.rarity; });
+  var BONUS_LABEL = { uta: "歌ってみた", guest: "ゲスト・コラボ", zensei: "前世名義" };
   var STORAGE_KEY = "oshi-haishingacha:owned:v1";
 
   var videos = [];
+  var byId = {};
   var byRarity = {};
+  var labels = {};
   var owned = loadOwned();
+
+  function $(id) { return document.getElementById(id); }
 
   function loadOwned() {
     try {
@@ -33,7 +39,22 @@
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(owned)); } catch (e) { /* 保存不可でも動作は続ける */ }
   }
 
-  // 1回分の抽選：出現率でレア度を決め、そのレア度の中から1件を均等に選ぶ。
+  function label(key) { return key ? (labels[key] || key) : ""; }
+  function fmtNum(n) { return Number(n || 0).toLocaleString("ja-JP"); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function thumbOf(v, id) {
+    if (v && v.thumbnail) return v.thumbnail;
+    return id ? "https://i.ytimg.com/vi/" + encodeURIComponent(id) + "/hqdefault.jpg" : "assets/sample-thumb.svg";
+  }
+  function watchUrl(id) { return "https://www.youtube.com/watch?v=" + encodeURIComponent(id); }
+
+  // ---- ガチャ ----------------------------------------------------------------
+
   // データに存在しないレア度は抽選対象から外し、残りの出現率で按分する。
   function drawOne() {
     var pool = RATES.filter(function (r) { return (byRarity[r.rarity] || []).length > 0; });
@@ -48,98 +69,323 @@
     return list[Math.floor(Math.random() * list.length)];
   }
 
-  function pull(n) {
+  function pullOne() {
     if (!videos.length) return;
-    var results = [];
-    for (var i = 0; i < n; i++) {
-      var v = drawOne();
-      var isNew = !owned[v.id];
-      owned[v.id] = (owned[v.id] || 0) + 1;
-      results.push({ video: v, isNew: isNew });
-    }
+    var v = drawOne();
+    var isNew = !owned[v.id];
+    owned[v.id] = (owned[v.id] || 0) + 1;
     saveOwned();
-    var box = document.getElementById("results");
+    var box = $("results");
     box.innerHTML = "";
-    results.forEach(function (r) { box.appendChild(cardEl(r.video, { isNew: r.isNew })); });
+    box.appendChild(cardEl(v, { isNew: isNew, large: true }));
     renderZukan();
   }
 
-  function fmtNum(n) {
-    return Number(n || 0).toLocaleString("ja-JP");
+  // ---- カード ----------------------------------------------------------------
+
+  function badges(v) {
+    var wrap = el("div", "badges");
+    var b = el("span", "badge r-" + v.rarity, v.rarity);
+    wrap.appendChild(b);
+    if (v.series) wrap.appendChild(el("span", "tag series", label(v.series)));
+    if (v.maker) wrap.appendChild(el("span", "tag maker", v.maker));
+    if (v.project) wrap.appendChild(el("span", "tag project", v.project));
+    return wrap;
+  }
+
+  function bonusEl(v) {
+    if (!v.bonus || !v.bonus.length) return null;
+    var names = v.bonus.map(function (k) { return BONUS_LABEL[k] || k; });
+    var p = el("p", "bonus", "レア度UP: " + names.join("・"));
+    if (v.baseRarity && v.baseRarity !== v.rarity) p.textContent += "（" + v.baseRarity + "→" + v.rarity + "）";
+    return p;
   }
 
   function cardEl(v, opt) {
     opt = opt || {};
-    var el = document.createElement("article");
-    el.className = "card rc-" + v.rarity + (opt.locked ? " locked" : "");
+    var card = el("article", "card rc-" + v.rarity + (opt.locked ? " locked" : "") + (opt.large ? " large" : ""));
 
-    var img = document.createElement("img");
+    var img = el("img");
     img.src = v.thumbnail || "assets/sample-thumb.svg";
     img.alt = "";
     img.loading = "lazy";
-    el.appendChild(img);
-
-    var body = document.createElement("div");
-    body.className = "body";
-
-    var head = document.createElement("div");
-    var badge = document.createElement("span");
-    badge.className = "badge r-" + v.rarity;
-    badge.textContent = v.rarity;
-    head.appendChild(badge);
-    if (opt.isNew) {
-      var nw = document.createElement("span");
-      nw.className = "new";
-      nw.textContent = " NEW";
-      head.appendChild(nw);
+    if (opt.locked) {
+      card.appendChild(img);
+    } else {
+      var link = el("a", "thumb");
+      link.href = v.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.appendChild(img);
+      card.appendChild(link);
     }
-    body.appendChild(head);
 
-    var title = document.createElement("p");
-    title.className = "title";
-    title.textContent = opt.locked ? "？？？" : v.title;
-    body.appendChild(title);
+    var body = el("div", "body");
+    if (opt.locked) {
+      var lb = el("div", "badges");
+      lb.appendChild(el("span", "badge r-" + v.rarity, v.rarity));
+      body.appendChild(lb);
+    } else {
+      body.appendChild(badges(v));
+    }
+    if (opt.isNew) body.firstChild.appendChild(el("span", "new", "NEW"));
 
-    var sub = document.createElement("div");
-    sub.className = "sub";
-    var views = document.createElement("span");
-    views.textContent = opt.locked ? "" : fmtNum(v.viewCount) + " 回再生";
-    sub.appendChild(views);
+    body.appendChild(el("p", "title", opt.locked ? "？？？" : v.title));
     if (!opt.locked) {
-      var a = document.createElement("a");
+      var bn = bonusEl(v);
+      if (bn) body.appendChild(bn);
+    }
+
+    var sub = el("div", "sub");
+    if (!opt.locked) {
+      sub.appendChild(el("span", null, fmtNum(v.viewCount) + " 回再生"));
+      var a = el("a", null, "YouTube");
       a.href = v.url;
       a.target = "_blank";
       a.rel = "noopener noreferrer";
-      a.textContent = "YouTube";
       sub.appendChild(a);
     }
-    if (opt.count) {
-      var c = document.createElement("span");
-      c.textContent = "×" + opt.count;
-      sub.appendChild(c);
-    }
+    if (opt.count) sub.appendChild(el("span", null, "×" + opt.count));
     body.appendChild(sub);
-    el.appendChild(body);
-    return el;
+    card.appendChild(body);
+    return card;
   }
+
+  // ---- 図鑑（親シリーズ → 作品シリーズ） ----------------------------------------
+
+  function sortCards(list) {
+    return list.slice().sort(function (a, b) {
+      var d = ORDER.indexOf(a.rarity) - ORDER.indexOf(b.rarity);
+      return d !== 0 ? d : (b.viewCount || 0) - (a.viewCount || 0);
+    });
+  }
+
+  function countText(list) {
+    var have = list.filter(function (v) { return owned[v.id]; }).length;
+    return "所持 " + have + " / 全 " + list.length;
+  }
+
+  function currentFilter() {
+    var f = $("filter").value;
+    var ownedOnly = $("ownedOnly").checked;
+    return function (v) {
+      if (ownedOnly && !owned[v.id]) return false;
+      if (!f) return true;
+      var kv = f.split(":");
+      return kv[0] === "maker" ? v.maker === kv[1] : v.project === kv[1];
+    };
+  }
+
+  function cardsBox(list) {
+    var box = el("div", "cards");
+    sortCards(list).forEach(function (v) {
+      var n = owned[v.id] || 0;
+      box.appendChild(cardEl(v, { locked: !n, count: n }));
+    });
+    return box;
+  }
+
+  var openGroups = {};
 
   function renderZukan() {
     var have = videos.filter(function (v) { return owned[v.id]; }).length;
     var pct = videos.length ? Math.floor((have / videos.length) * 1000) / 10 : 0;
-    document.getElementById("progress").textContent =
-      "所持 " + have + " / " + videos.length + " 枚（所持率 " + pct + "%）";
+    $("progress").textContent = "所持 " + have + " / " + videos.length + " 枚（所持率 " + pct + "%）";
 
-    var sorted = videos.slice().sort(function (a, b) {
-      var d = ORDER.indexOf(a.rarity) - ORDER.indexOf(b.rarity);
-      return d !== 0 ? d : (b.viewCount || 0) - (a.viewCount || 0);
+    var keep = currentFilter();
+    var parents = {};
+    videos.forEach(function (v) {
+      var p = v.seriesParent || "";
+      var s = v.series || "";
+      var g = parents[p] || (parents[p] = { key: p, all: [], series: {} });
+      g.all.push(v);
+      (g.series[s] = g.series[s] || []).push(v);
     });
-    var box = document.getElementById("zukan");
+    var list = Object.keys(parents).map(function (k) { return parents[k]; });
+    list.sort(function (a, b) {
+      if (!a.key) return 1;
+      if (!b.key) return -1;
+      return b.all.length - a.all.length || label(a.key).localeCompare(label(b.key), "ja");
+    });
+
+    var box = $("zukan");
     box.innerHTML = "";
-    sorted.forEach(function (v) {
-      var n = owned[v.id] || 0;
-      box.appendChild(cardEl(v, { locked: !n, count: n }));
+    list.forEach(function (g) {
+      var shown = g.all.filter(keep);
+      if (!shown.length) return;
+      var det = el("details", "group");
+      var id = "p:" + g.key;
+      det.open = !!openGroups[id];
+      var sum = el("summary");
+      sum.appendChild(el("span", "gname", g.key ? label(g.key) : "シリーズなし（タグなし）"));
+      var mk = g.all[0] && g.all[0].maker;
+      if (mk) sum.appendChild(el("span", "tag maker", mk));
+      sum.appendChild(el("span", "gcount", countText(g.all)));
+      det.appendChild(sum);
+
+      var filled = false;
+      function fill() {
+        if (filled) return;
+        filled = true;
+        var keys = Object.keys(g.series);
+        if (keys.length === 1) {
+          det.appendChild(cardsBox(shown));
+          return;
+        }
+        keys.sort(function (a, b) { return label(a).localeCompare(label(b), "ja", { numeric: true }); });
+        keys.forEach(function (s) {
+          var items = g.series[s].filter(keep);
+          if (!items.length) return;
+          var sub = el("div", "subgroup");
+          var h = el("h4");
+          h.appendChild(el("span", "gname", s ? label(s) : "（タグなし）"));
+          h.appendChild(el("span", "gcount", countText(g.series[s])));
+          sub.appendChild(h);
+          sub.appendChild(cardsBox(items));
+          det.appendChild(sub);
+        });
+      }
+      if (det.open) fill();
+      det.addEventListener("toggle", function () {
+        openGroups[id] = det.open;
+        if (det.open) fill();
+      });
+      box.appendChild(det);
+    });
+    if (!box.children.length) box.appendChild(el("p", "empty", "該当するカードがありません"));
+  }
+
+  function setupFilter() {
+    var sel = $("filter");
+    var makers = {}, projects = {};
+    videos.forEach(function (v) {
+      if (v.maker) makers[v.maker] = (makers[v.maker] || 0) + 1;
+      if (v.project) projects[v.project] = (projects[v.project] || 0) + 1;
+    });
+    function addGroup(name, prefix, obj) {
+      var keys = Object.keys(obj);
+      if (!keys.length) return;
+      var og = document.createElement("optgroup");
+      og.label = name;
+      keys.forEach(function (k) {
+        var o = document.createElement("option");
+        o.value = prefix + ":" + k;
+        o.textContent = k + "（" + obj[k] + "）";
+        og.appendChild(o);
+      });
+      sel.appendChild(og);
+    }
+    addGroup("メーカー", "maker", makers);
+    addGroup("企画", "project", projects);
+    sel.addEventListener("change", renderZukan);
+    $("ownedOnly").addEventListener("change", renderZukan);
+  }
+
+  // ---- 今日のおすすめ -----------------------------------------------------------
+
+  function todayJst() {
+    var d = new Date(Date.now() + 9 * 3600 * 1000);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function validRecs(raw) {
+    if (!Array.isArray(raw)) return [];
+    var today = todayJst();
+    return raw.filter(function (r) {
+      return r && typeof r.date === "string" && typeof r.videoId === "string" && r.videoId && r.date <= today;
+    }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+  }
+
+  function renderToday(recs) {
+    var box = $("today");
+    box.innerHTML = "";
+    var r = recs[0];
+    if (!r) {
+      box.appendChild(el("p", "empty", "おすすめはまだありません。ガチャを引いてみてください。"));
+      return;
+    }
+    var v = byId[r.videoId];
+    if (r.date !== todayJst()) $("today-label").textContent = "最新のおすすめ（" + r.date + "）";
+
+    var a = el("a", "today-thumb");
+    a.href = watchUrl(r.videoId);
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    var img = el("img");
+    img.src = thumbOf(v, r.videoId);
+    img.alt = "";
+    a.appendChild(img);
+    box.appendChild(a);
+
+    var info = el("div", "today-info");
+    if (v) info.appendChild(badges(v));
+    info.appendChild(el("p", "date", r.date));
+    var t = el("h3", "today-title");
+    var tl = el("a", null, r.title || (v && v.title) || r.videoId);
+    tl.href = watchUrl(r.videoId);
+    tl.target = "_blank";
+    tl.rel = "noopener noreferrer";
+    t.appendChild(tl);
+    info.appendChild(t);
+    if (r.reason) info.appendChild(el("p", "reason", r.reason));
+    if (r.highlight) info.appendChild(el("p", "highlight", "見どころ: " + r.highlight));
+    if (v) { var bn = bonusEl(v); if (bn) info.appendChild(bn); }
+    var go = el("a", "watch", "YouTube で見る");
+    go.href = watchUrl(r.videoId);
+    go.target = "_blank";
+    go.rel = "noopener noreferrer";
+    info.appendChild(go);
+    box.appendChild(info);
+  }
+
+  function renderPast(recs) {
+    var box = $("past");
+    box.innerHTML = "";
+    var rest = recs.slice(1);
+    if (!rest.length) {
+      box.appendChild(el("li", "empty", "過去のおすすめはまだありません。"));
+      return;
+    }
+    rest.forEach(function (r) {
+      var v = byId[r.videoId];
+      var li = el("li", "past-item");
+      var a = el("a", "past-thumb");
+      a.href = watchUrl(r.videoId);
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      var img = el("img");
+      img.src = thumbOf(v, r.videoId);
+      img.alt = "";
+      img.loading = "lazy";
+      a.appendChild(img);
+      li.appendChild(a);
+      var info = el("div", "past-info");
+      info.appendChild(el("p", "date", r.date));
+      var t = el("p", "past-title");
+      var tl = el("a", null, r.title || (v && v.title) || r.videoId);
+      tl.href = watchUrl(r.videoId);
+      tl.target = "_blank";
+      tl.rel = "noopener noreferrer";
+      t.appendChild(tl);
+      info.appendChild(t);
+      if (r.reason) info.appendChild(el("p", "reason", r.reason));
+      li.appendChild(info);
+      box.appendChild(li);
     });
   }
+
+  function loadRecs() {
+    return fetch("data/recommendations.json", { cache: "no-cache" })
+      .then(function (res) { return res.ok ? res.json() : []; })
+      .catch(function () { return []; })
+      .then(function (raw) {
+        var recs = validRecs(raw);
+        renderToday(recs);
+        renderPast(recs);
+      });
+  }
+
+  // ---- 初期化 ------------------------------------------------------------------
 
   function setupTabs() {
     var tabs = document.querySelectorAll(".tab");
@@ -155,26 +401,29 @@
 
   function init(data) {
     videos = (data.videos || []).filter(function (v) { return ORDER.indexOf(v.rarity) >= 0; });
+    labels = data.seriesLabels || {};
+    byId = {};
     byRarity = {};
-    videos.forEach(function (v) { (byRarity[v.rarity] = byRarity[v.rarity] || []).push(v); });
+    videos.forEach(function (v) {
+      byId[v.id] = v;
+      (byRarity[v.rarity] = byRarity[v.rarity] || []).push(v);
+    });
 
     var gen = data.generatedAt ? new Date(data.generatedAt).toLocaleString("ja-JP") : "-";
-    document.getElementById("meta").textContent =
-      "収録 " + videos.length + " 枚 ／ データ更新 " + gen;
-    document.getElementById("rates").textContent =
+    $("meta").textContent = "収録 " + videos.length + " 枚 ／ データ更新 " + gen;
+    $("rates").textContent =
       "出現率: " + RATES.map(function (r) { return r.rarity + " " + r.rate + "%"; }).join(" / ");
 
     var ok = videos.length > 0;
-    document.getElementById("pull1").disabled = !ok;
-    document.getElementById("pull10").disabled = !ok;
-    if (!ok) document.getElementById("meta").textContent += "（カードがありません）";
+    $("pull1").disabled = !ok;
+    if (!ok) $("meta").textContent += "（カードがありません）";
+    setupFilter();
     renderZukan();
   }
 
   setupTabs();
-  document.getElementById("pull1").addEventListener("click", function () { pull(1); });
-  document.getElementById("pull10").addEventListener("click", function () { pull(10); });
-  document.getElementById("reset").addEventListener("click", function () {
+  $("pull1").addEventListener("click", pullOne);
+  $("reset").addEventListener("click", function () {
     if (!confirm("所持記録をリセットしますか？")) return;
     owned = {};
     saveOwned();
@@ -188,6 +437,7 @@
     })
     .then(init)
     .catch(function (e) {
-      document.getElementById("meta").textContent = "データを読み込めませんでした（" + e.message + "）";
-    });
+      $("meta").textContent = "データを読み込めませんでした（" + e.message + "）";
+    })
+    .then(loadRecs);
 })();
