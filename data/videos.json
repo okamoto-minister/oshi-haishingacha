@@ -1,0 +1,43 @@
+{
+  "generatedAt": "2026-11-30T00:00:00+00:00",
+  "channel": {
+    "id": "SAMPLE",
+    "handle": "@KotoshiroNiito",
+    "title": "子兎白にぃと（サンプルデータ）"
+  },
+  "videos": [
+    {
+      "id": "sample-001",
+      "title": "【サンプル】配信アーカイブ（実データ投入前の仮カード）",
+      "url": "https://www.youtube.com/@KotoshiroNiito",
+      "thumbnail": "assets/sample-thumb.svg",
+      "publishedAt": "2026-11-01T12:00:00Z",
+      "viewCount": 12000,
+      "durationSec": 7200,
+      "isLive": true,
+      "rarity": "SSR"
+    },
+    {
+      "id": "sample-002",
+      "title": "【サンプル】通常動画（実データ投入前の仮カード）",
+      "url": "https://www.youtube.com/@KotoshiroNiito",
+      "thumbnail": "assets/sample-thumb.svg",
+      "publishedAt": "2026-11-10T12:00:00Z",
+      "viewCount": 3400,
+      "durationSec": 480,
+      "isLive": false,
+      "rarity": "R"
+    },
+    {
+      "id": "sample-003",
+      "title": "【サンプル】雑談配信（実データ投入前の仮カード）",
+      "url": "https://www.youtube.com/@KotoshiroNiito",
+      "thumbnail": "assets/sample-thumb.svg",
+      "publishedAt": "2026-11-20T12:00:00Z",
+      "viewCount": 800,
+      "durationSec": 5400,
+      "isLive": true,
+      "rarity": "N"
+    }
+  ]
+}
