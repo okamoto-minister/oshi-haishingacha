@@ -4,7 +4,8 @@
 - YouTube Data API v3 を使うのはこのスクリプト（データ生成時）だけ。
 - API キーは環境変数 YOUTUBE_API_KEY からのみ読む。ファイルには書かない。
 - Shorts は「長さ60秒以下」を Shorts とみなして除外する（v1 の割り切り）。
-- レア度は再生数の順位（パーセンタイル）で付ける。
+- レア度は再生数の順位（パーセンタイル）＋タイトル由来のボーナスで付ける（tools/classify.py）。
+- シリーズ（作品／親）・メーカー・企画も tools/classify.py で付ける。
 
 標準ライブラリのみで動く。
 使い方: YOUTUBE_API_KEY=... python3 tools/fetch_videos.py [--out data/videos.json]
@@ -21,19 +22,13 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import classify  # noqa: E402  レア度・ボーナス・シリーズ・メーカー／企画（SPEC-003）
+
 API_BASE = "https://www.googleapis.com/youtube/v3"
 CHANNEL_HANDLE = "@KotoshiroNiito"
 SHORTS_MAX_SEC = 60
 
-# 再生数上位からの出現枠（割合）。上から順に適用し、残りは N。
-# 実データを見て調整する場合はここだけ変えればよい。
-RARITY_TIERS = [
-    ("LR", 0.005),
-    ("UR", 0.015),
-    ("SSR", 0.06),
-    ("SR", 0.12),
-    ("R", 0.30),
-]
 RARITY_REST = "N"
 
 
@@ -60,21 +55,6 @@ def best_thumbnail(thumbs: dict) -> str:
         if key in thumbs and thumbs[key].get("url"):
             return thumbs[key]["url"]
     return ""
-
-
-def assign_rarity(videos: list[dict]) -> None:
-    """再生数の多い順に並べ、順位の上位パーセンタイルからレア度を付ける。"""
-    ordered = sorted(videos, key=lambda v: v["viewCount"], reverse=True)
-    n = len(ordered)
-    for i, v in enumerate(ordered):
-        pct = i / n  # 0 が最上位
-        cum = 0.0
-        v["rarity"] = RARITY_REST
-        for name, share in RARITY_TIERS:
-            cum += share
-            if pct < cum:
-                v["rarity"] = name
-                break
 
 
 def fetch(api_key: str) -> dict:
@@ -134,11 +114,9 @@ def fetch(api_key: str) -> dict:
                 }
             )
 
-    if videos:
-        assign_rarity(videos)
     videos.sort(key=lambda v: v["publishedAt"], reverse=True)
 
-    return {
+    return classify.classify({
         "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "channel": {
             "id": channel["id"],
@@ -146,7 +124,7 @@ def fetch(api_key: str) -> dict:
             "title": channel["snippet"].get("title", ""),
         },
         "videos": videos,
-    }
+    })
 
 
 def main() -> int:
@@ -164,6 +142,8 @@ def main() -> int:
         json.dump(data, f, ensure_ascii=False, indent=2)
         f.write("\n")
     print(f"wrote {len(data['videos'])} videos to {args.out}")
+    if data["videos"]:
+        print(classify.summary(data))
     return 0
 
 
