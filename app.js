@@ -300,7 +300,7 @@
     }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
   }
 
-  // 今日のおすすめは何回でも引ける専用ガチャ（SPEC-006）。毎回その日の最新おすすめが出る。
+  // 今日のおすすめはページを開くたびに1回引ける専用ガチャ（SPEC-006/007）。毎回その日の最新おすすめが出る。
   // 演出はレア度によらず常に最大級の「神引き」。旧版の引き済み記録（localStorage）は参照しない。
   var GOD_MS = 2600;
 
@@ -415,11 +415,9 @@
         card.classList.add("god-card");
         if (!reducedMotion()) card.classList.add("reveal");
         slot.appendChild(card);
-        var note = recNote(r, true);
-        btn.textContent = "もう一回引く";
-        btn.disabled = false;
-        note.appendChild(btn);
-        box.replaceChild(note, box.lastChild);
+        // 引き終わったら結果カードだけを残し、ボタンは出さない（SPEC-007）。
+        // 再読み込みすればまた引ける。引き済みの記録は残さない。
+        box.replaceChild(recNote(r, true), box.lastChild);
       });
     });
   }
