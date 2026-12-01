@@ -112,6 +112,13 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
 .card .new { color: #ff7aa8; font-weight: bold; font-size: 0.8rem; }
 .card.locked img { filter: grayscale(1) brightness(0.35); }
 .card.locked .title { color: #6f6578; }
+.card .thumb { position: relative; }
+.card.locked .thumb .play {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 1.8rem; color: rgba(255, 255, 255, 0.75); text-shadow: 0 1px 4px #000; pointer-events: none;
+}
+.card.locked .thumb:hover img, .card.locked .thumb:focus-visible img { filter: grayscale(1) brightness(0.55); }
+.card.locked .yt-link { color: #ff7a7a; text-decoration: underline; }
 .bonus { margin: 0; font-size: 0.75rem; color: #ffd27a; }
 
 .badges { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
