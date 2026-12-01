@@ -85,8 +85,7 @@
 
   function badges(v) {
     var wrap = el("div", "badges");
-    var b = el("span", "badge r-" + v.rarity, v.rarity);
-    wrap.appendChild(b);
+    if (v.rarity) wrap.appendChild(el("span", "badge r-" + v.rarity, v.rarity));
     if (v.series) wrap.appendChild(el("span", "tag series", label(v.series)));
     if (v.maker) wrap.appendChild(el("span", "tag maker", v.maker));
     if (v.project) wrap.appendChild(el("span", "tag project", v.project));
@@ -296,46 +295,108 @@
     }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
   }
 
+  // 今日のおすすめは1日1回の専用ガチャ。引き済みかどうかは日付（JST）で localStorage に記録する。
+  var TODAY_KEY = "oshi-haishingacha:todayPick:v1";
+  var REVEAL_MS = 1200;
+
+  function loadTodayPick() {
+    try {
+      var o = JSON.parse(localStorage.getItem(TODAY_KEY) || "null");
+      return o && o.date === todayJst() && o.videoId ? o : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveTodayPick(r) {
+    try {
+      localStorage.setItem(TODAY_KEY, JSON.stringify({ date: todayJst(), recDate: r.date, videoId: r.videoId }));
+    } catch (e) { /* 保存不可でも表示は続ける */ }
+  }
+
+  // videos.json に無い動画でもカードが壊れないよう、おすすめ側の情報で補う。
+  function recVideo(r) {
+    return byId[r.videoId] || {
+      id: r.videoId, title: r.title || r.videoId, url: watchUrl(r.videoId),
+      thumbnail: thumbOf(null, r.videoId), rarity: "", viewCount: 0
+    };
+  }
+
+  function recNote(r, drawn) {
+    var info = el("div", "today-info");
+    var d = r.date === todayJst() ? r.date + " のおすすめ" : r.date + " のおすすめ（最新の過去分）";
+    info.appendChild(el("p", "date", d));
+    if (drawn) {
+      info.appendChild(el("p", "drawn", "今日は引き済み"));
+      if (r.reason) info.appendChild(el("p", "reason", r.reason));
+      if (r.highlight) info.appendChild(el("p", "highlight", "見どころ: " + r.highlight));
+      var go = el("a", "watch", "YouTube で見る");
+      go.href = watchUrl(r.videoId);
+      go.target = "_blank";
+      go.rel = "noopener noreferrer";
+      info.appendChild(go);
+    }
+    return info;
+  }
+
+  function showTodayResult(r, opt) {
+    opt = opt || {};
+    var box = $("today");
+    box.innerHTML = "";
+    var slot = el("div", "today-slot");
+    var card = cardEl(recVideo(r), { isNew: opt.isNew, large: true });
+    if (opt.animate) card.classList.add("reveal");
+    slot.appendChild(card);
+    box.appendChild(slot);
+    box.appendChild(recNote(r, true));
+  }
+
   function renderToday(recs) {
     var box = $("today");
     box.innerHTML = "";
     var r = recs[0];
+    var btn = el("button", "pull today-pull", "今日のおすすめを引く");
+    btn.type = "button";
+
+    var slot = el("div", "today-slot");
+    var back = el("div", "card-back");
+    back.appendChild(el("span", null, "？"));
+    slot.appendChild(back);
+    box.appendChild(slot);
+
     if (!r) {
-      box.appendChild(el("p", "empty", "おすすめはまだありません。ガチャを引いてみてください。"));
+      var info0 = el("div", "today-info");
+      info0.appendChild(el("p", "empty", "準備中"));
+      btn.disabled = true;
+      info0.appendChild(btn);
+      box.appendChild(info0);
       return;
     }
-    var v = byId[r.videoId];
-    if (r.date !== todayJst()) $("today-label").textContent = "最新のおすすめ（" + r.date + "）";
 
-    var a = el("a", "today-thumb");
-    a.href = watchUrl(r.videoId);
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    var img = el("img");
-    img.src = thumbOf(v, r.videoId);
-    img.alt = "";
-    a.appendChild(img);
-    box.appendChild(a);
+    var pick = loadTodayPick();
+    if (pick) {
+      var pr = recs.filter(function (x) { return x.date === pick.recDate && x.videoId === pick.videoId; })[0] ||
+        { date: pick.recDate || r.date, videoId: pick.videoId };
+      showTodayResult(pr);
+      return;
+    }
 
-    var info = el("div", "today-info");
-    if (v) info.appendChild(badges(v));
-    info.appendChild(el("p", "date", r.date));
-    var t = el("h3", "today-title");
-    var tl = el("a", null, r.title || (v && v.title) || r.videoId);
-    tl.href = watchUrl(r.videoId);
-    tl.target = "_blank";
-    tl.rel = "noopener noreferrer";
-    t.appendChild(tl);
-    info.appendChild(t);
-    if (r.reason) info.appendChild(el("p", "reason", r.reason));
-    if (r.highlight) info.appendChild(el("p", "highlight", "見どころ: " + r.highlight));
-    if (v) { var bn = bonusEl(v); if (bn) info.appendChild(bn); }
-    var go = el("a", "watch", "YouTube で見る");
-    go.href = watchUrl(r.videoId);
-    go.target = "_blank";
-    go.rel = "noopener noreferrer";
-    info.appendChild(go);
+    var info = recNote(r, false);
+    info.appendChild(btn);
     box.appendChild(info);
+    btn.addEventListener("click", function () {
+      btn.disabled = true;
+      var isNew = !owned[r.videoId];
+      if (byId[r.videoId]) {
+        owned[r.videoId] = (owned[r.videoId] || 0) + 1;
+        saveOwned();
+      }
+      saveTodayPick(r);
+      renderZukan();
+      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      back.classList.add("charging", "glow-" + (recVideo(r).rarity || "N"));
+      setTimeout(function () { showTodayResult(r, { isNew: isNew, animate: true }); }, reduce ? 0 : REVEAL_MS);
+    });
   }
 
   function renderPast(recs) {

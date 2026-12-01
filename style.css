@@ -45,6 +45,35 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
 }
 @media (max-width: 720px) { .today-body { grid-template-columns: 1fr; } }
 
+/* 今日のおすすめガチャ（SPEC-004） */
+.today-slot { min-width: 0; }
+.today-slot .card { margin: 0; }
+.today-pull { align-self: flex-start; flex: none; width: 100%; max-width: 320px; }
+.drawn { margin: 0; font-weight: bold; color: var(--accent); }
+.card-back {
+  aspect-ratio: 16 / 9; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  background: repeating-linear-gradient(45deg, #2a2433 0 12px, #241f2c 12px 24px); border: 2px dashed var(--line);
+  font-size: 3rem; font-weight: bold; color: #5b5066;
+}
+.card-back.charging { animation: charge 1.2s ease-in forwards; border-style: solid; }
+.card-back.glow-SSR { --glow: #d39614; }
+.card-back.glow-UR  { --glow: #d0457a; }
+.card-back.glow-LR  { --glow: #c58ae0; }
+@keyframes charge {
+  0%   { transform: scale(1); box-shadow: 0 0 0 transparent; }
+  30%  { transform: scale(1.02) rotate(-1deg); }
+  60%  { transform: scale(1.03) rotate(1deg); }
+  100% { transform: scale(1.06); box-shadow: 0 0 40px var(--glow, #8ab4ff); border-color: var(--glow, #8ab4ff); color: #fff; }
+}
+.card.reveal { animation: reveal 0.6s ease-out; }
+@keyframes reveal {
+  0%   { opacity: 0; transform: rotateY(90deg) scale(0.9); }
+  100% { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-back.charging, .card.reveal { animation: none; }
+}
+
 /* タブ */
 .tabs { display: flex; gap: 4px; margin-top: 16px; border-bottom: 1px solid var(--line); overflow-x: auto; }
 .tab {
