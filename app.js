@@ -108,16 +108,15 @@
     img.src = v.thumbnail || "assets/sample-thumb.svg";
     img.alt = "";
     img.loading = "lazy";
-    if (opt.locked) {
-      card.appendChild(img);
-    } else {
-      var link = el("a", "thumb");
-      link.href = v.url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.appendChild(img);
-      card.appendChild(link);
-    }
+    // 所持・未所持を問わずサムネイルから動画へ飛べる（SPEC-005）
+    var link = el("a", "thumb");
+    link.href = v.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    if (opt.locked) link.setAttribute("aria-label", "YouTubeで見る（未所持）");
+    link.appendChild(img);
+    if (opt.locked) link.appendChild(el("span", "play", "▶"));
+    card.appendChild(link);
 
     var body = el("div", "body");
     if (opt.locked) {
@@ -143,6 +142,12 @@
       a.target = "_blank";
       a.rel = "noopener noreferrer";
       sub.appendChild(a);
+    } else {
+      var la = el("a", "yt-link", "▶ YouTubeで見る");
+      la.href = v.url;
+      la.target = "_blank";
+      la.rel = "noopener noreferrer";
+      sub.appendChild(la);
     }
     if (opt.count) sub.appendChild(el("span", null, "×" + opt.count));
     body.appendChild(sub);
