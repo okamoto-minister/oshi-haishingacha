@@ -48,7 +48,7 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
 /* 今日のおすすめガチャ（SPEC-004） */
 .today-slot { min-width: 0; }
 .today-slot .card { margin: 0; }
-.today-pull { align-self: flex-start; flex: none; width: 100%; max-width: 320px; }
+.today-info .today-pull { align-self: flex-start; flex: none; width: 100%; max-width: 320px; }
 .drawn { margin: 0; font-weight: bold; color: var(--accent); }
 .card-back {
   aspect-ratio: 16 / 9; border-radius: 12px; display: flex; align-items: center; justify-content: center;
@@ -72,6 +72,104 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
 }
 @media (prefers-reduced-motion: reduce) {
   .card-back.charging, .card.reveal { animation: none; }
+}
+
+/* 今日のおすすめ：常時神引き演出（SPEC-006） */
+.card-back.god { --glow: #ffd54a; animation: godcharge 0.9s ease-in infinite alternate; border-style: solid; }
+@keyframes godcharge {
+  0%   { transform: scale(1); box-shadow: 0 0 20px #ffd54a; border-color: #ffd54a; color: #fff; }
+  50%  { box-shadow: 0 0 50px #ff6fa8; border-color: #ff6fa8; }
+  100% { transform: scale(1.06); box-shadow: 0 0 80px #7ad7ff; border-color: #7ad7ff; color: #fff; }
+}
+.god-overlay {
+  position: fixed; inset: 0; z-index: 1000; overflow: hidden; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 50%, rgba(60, 20, 80, 0.75), rgba(5, 0, 10, 0.95));
+  animation: godin 0.25s ease-out;
+}
+.god-overlay.out { animation: godout 0.5s ease-in forwards; }
+@keyframes godin { from { opacity: 0; } to { opacity: 1; } }
+@keyframes godout { to { opacity: 0; transform: scale(1.15); } }
+.god-rays {
+  position: absolute; left: 50%; top: 50%; width: 260vmax; height: 260vmax; margin: -130vmax 0 0 -130vmax;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 215, 80, 0.55) 0 6deg, transparent 6deg 15deg,
+    rgba(255, 120, 200, 0.45) 15deg 21deg, transparent 21deg 30deg, rgba(120, 220, 255, 0.45) 30deg 36deg, transparent 36deg 45deg);
+  animation: godspin 3s linear infinite; opacity: 0; animation-name: godspin, godfadein; animation-duration: 3s, 0.6s;
+  animation-fill-mode: none, forwards; animation-delay: 0s, 0.35s; animation-iteration-count: infinite, 1;
+}
+@keyframes godspin { to { transform: rotate(360deg); } }
+@keyframes godfadein { to { opacity: 1; } }
+.god-rainbow {
+  position: absolute; inset: 0; mix-blend-mode: screen; opacity: 0.45;
+  background: linear-gradient(120deg, #ff3d6e, #ffb13d, #fff04a, #4dff8a, #4ad8ff, #8a5cff, #ff3dd4, #ff3d6e);
+  background-size: 400% 400%; animation: godhue 1.2s linear infinite;
+}
+@keyframes godhue { 0% { background-position: 0% 50%; } 100% { background-position: 100% 50%; } }
+.god-flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: godflash 2.6s ease-out forwards; pointer-events: none; }
+@keyframes godflash {
+  0% { opacity: 0; } 12% { opacity: 1; } 22% { opacity: 0; } 34% { opacity: 0.8; } 44% { opacity: 0; }
+  70% { opacity: 0; } 76% { opacity: 1; } 100% { opacity: 0; }
+}
+.god-orb {
+  position: relative; width: 26vmin; height: 26vmin; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, #fff6b0 25%, #ffd54a 45%, rgba(255, 111, 168, 0.6) 65%, transparent 72%);
+  box-shadow: 0 0 80px 30px rgba(255, 213, 74, 0.8), 0 0 160px 60px rgba(255, 111, 168, 0.55), 0 0 260px 100px rgba(122, 215, 255, 0.4);
+  animation: godorb 2.6s ease-in forwards;
+}
+@keyframes godorb {
+  0% { transform: scale(0.1); } 30% { transform: scale(1); } 60% { transform: scale(0.85); }
+  85% { transform: scale(1.3); } 100% { transform: scale(7); opacity: 0.2; }
+}
+.god-text {
+  position: relative; margin-top: -4vmin; font-size: min(22vw, 11rem); font-weight: 900; letter-spacing: 0.08em;
+  background: linear-gradient(90deg, #ff3d6e, #ffb13d, #fff04a, #4dff8a, #4ad8ff, #8a5cff, #ff3dd4);
+  background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 2px #fff; filter: drop-shadow(0 0 18px #ffd54a) drop-shadow(0 0 40px #ff6fa8);
+  animation: godtext 2.6s cubic-bezier(.2, 1.6, .4, 1) forwards, godhue 0.8s linear infinite;
+}
+@keyframes godtext {
+  0% { transform: scale(4) rotate(-12deg); opacity: 0; } 25% { opacity: 0; transform: scale(4) rotate(-12deg); }
+  40% { transform: scale(0.9) rotate(3deg); opacity: 1; } 50% { transform: scale(1.1) rotate(-2deg); }
+  60% { transform: scale(1); } 100% { transform: scale(1.15); opacity: 1; }
+}
+.god-sub {
+  position: relative; font-size: clamp(1rem, 4vw, 1.8rem); font-weight: bold; color: #fff6b0;
+  text-shadow: 0 0 10px #ff6fa8, 0 0 20px #ffd54a; opacity: 0; animation: godfadein 0.4s 1.1s forwards;
+}
+.god-confetti {
+  position: absolute; top: -4vh; width: 10px; height: 16px; border-radius: 2px; opacity: 0;
+  animation-name: godfall; animation-timing-function: cubic-bezier(.3, .6, .6, 1); animation-fill-mode: forwards;
+}
+.god-confetti.star { width: 14px; height: 14px; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+@keyframes godfall {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  100% { opacity: 1; transform: translate(var(--dx, 0), 110vh) rotate(var(--rot, 720deg)); }
+}
+body.god-shake main, body.god-shake header { animation: godshake 0.12s linear infinite; }
+@keyframes godshake {
+  0% { transform: translate(0, 0); } 25% { transform: translate(-6px, 4px) rotate(-0.4deg); }
+  50% { transform: translate(5px, -5px) rotate(0.4deg); } 75% { transform: translate(-4px, -3px); } 100% { transform: translate(0, 0); }
+}
+.god-overlay { animation-name: godin, godquake; animation-duration: 0.25s, 0.1s; animation-iteration-count: 1, 20; animation-delay: 0s, 1s; }
+@keyframes godquake { 0%,100% { transform: none; } 33% { transform: translate(8px, -6px); } 66% { transform: translate(-8px, 6px); } }
+.today .card.god-card {
+  border: 3px solid transparent; position: relative;
+  background: linear-gradient(var(--panel-2), var(--panel-2)) padding-box,
+    linear-gradient(90deg, #ff3d6e, #ffb13d, #fff04a, #4dff8a, #4ad8ff, #8a5cff, #ff3dd4, #ff3d6e) border-box;
+  box-shadow: 0 0 24px rgba(255, 213, 74, 0.7), 0 0 48px rgba(255, 111, 168, 0.45);
+  animation: godglow 2s ease-in-out infinite alternate;
+}
+.today .card.god-card.reveal { animation: reveal 0.6s ease-out, godglow 2s 0.6s ease-in-out infinite alternate; }
+@keyframes godglow {
+  from { box-shadow: 0 0 20px rgba(255, 213, 74, 0.7), 0 0 40px rgba(255, 111, 168, 0.4); }
+  to   { box-shadow: 0 0 34px rgba(122, 215, 255, 0.8), 0 0 70px rgba(185, 140, 255, 0.55); }
+}
+.today .drawn {
+  font-size: 1.4rem; font-weight: 900; background: linear-gradient(90deg, #ffd54a, #ff6fa8, #7ad7ff);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-back.god, .card.god-card, .card.god-card.reveal { animation: none; }
 }
 
 /* タブ */

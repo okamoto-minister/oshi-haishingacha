@@ -300,23 +300,50 @@
     }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
   }
 
-  // 今日のおすすめは1日1回の専用ガチャ。引き済みかどうかは日付（JST）で localStorage に記録する。
-  var TODAY_KEY = "oshi-haishingacha:todayPick:v1";
-  var REVEAL_MS = 1200;
+  // 今日のおすすめは何回でも引ける専用ガチャ（SPEC-006）。毎回その日の最新おすすめが出る。
+  // 演出はレア度によらず常に最大級の「神引き」。旧版の引き済み記録（localStorage）は参照しない。
+  var GOD_MS = 2600;
 
-  function loadTodayPick() {
-    try {
-      var o = JSON.parse(localStorage.getItem(TODAY_KEY) || "null");
-      return o && o.date === todayJst() && o.videoId ? o : null;
-    } catch (e) {
-      return null;
-    }
+  function reducedMotion() {
+    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }
 
-  function saveTodayPick(r) {
-    try {
-      localStorage.setItem(TODAY_KEY, JSON.stringify({ date: todayJst(), recDate: r.date, videoId: r.videoId }));
-    } catch (e) { /* 保存不可でも表示は続ける */ }
+  // 画面全体を使う神引き演出。終わったら done を呼ぶ。
+  function godPull(done) {
+    if (reducedMotion()) { done(); return; }
+    var ov = el("div", "god-overlay");
+    ov.setAttribute("aria-hidden", "true");
+    ov.appendChild(el("div", "god-rays"));
+    ov.appendChild(el("div", "god-rainbow"));
+    ov.appendChild(el("div", "god-flash"));
+    var orb = el("div", "god-orb");
+    ov.appendChild(orb);
+    ov.appendChild(el("div", "god-text", "神引き"));
+    ov.appendChild(el("div", "god-sub", "★ 推しは引くもの ★"));
+    var colors = ["#ffd54a", "#ff6fa8", "#7ad7ff", "#b98cff", "#7dffb0", "#ff9a3c", "#ffffff"];
+    for (var i = 0; i < 140; i++) {
+      var c = el("i", "god-confetti" + (i % 5 === 0 ? " star" : ""));
+      c.style.left = (Math.random() * 100) + "%";
+      c.style.background = colors[i % colors.length];
+      c.style.animationDelay = (0.5 + Math.random() * 1.4) + "s";
+      c.style.animationDuration = (1.6 + Math.random() * 1.6) + "s";
+      c.style.setProperty("--dx", (Math.random() * 240 - 120) + "px");
+      c.style.setProperty("--rot", (Math.random() * 1440 - 720) + "deg");
+      ov.appendChild(c);
+    }
+    document.body.appendChild(ov);
+    document.body.classList.add("god-shake");
+    var finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      document.body.classList.remove("god-shake");
+      ov.classList.add("out");
+      setTimeout(function () { if (ov.parentNode) ov.parentNode.removeChild(ov); }, 500);
+      done();
+    }
+    ov.addEventListener("click", finish);
+    setTimeout(finish, GOD_MS);
   }
 
   // videos.json に無い動画でもカードが壊れないよう、おすすめ側の情報で補う。
@@ -332,7 +359,7 @@
     var d = r.date === todayJst() ? r.date + " のおすすめ" : r.date + " のおすすめ（最新の過去分）";
     info.appendChild(el("p", "date", d));
     if (drawn) {
-      info.appendChild(el("p", "drawn", "今日は引き済み"));
+      info.appendChild(el("p", "drawn", "神引き！"));
       if (r.reason) info.appendChild(el("p", "reason", r.reason));
       if (r.highlight) info.appendChild(el("p", "highlight", "見どころ: " + r.highlight));
       var go = el("a", "watch", "YouTube で見る");
@@ -342,18 +369,6 @@
       info.appendChild(go);
     }
     return info;
-  }
-
-  function showTodayResult(r, opt) {
-    opt = opt || {};
-    var box = $("today");
-    box.innerHTML = "";
-    var slot = el("div", "today-slot");
-    var card = cardEl(recVideo(r), { isNew: opt.isNew, large: true });
-    if (opt.animate) card.classList.add("reveal");
-    slot.appendChild(card);
-    box.appendChild(slot);
-    box.appendChild(recNote(r, true));
   }
 
   function renderToday(recs) {
@@ -378,17 +393,10 @@
       return;
     }
 
-    var pick = loadTodayPick();
-    if (pick) {
-      var pr = recs.filter(function (x) { return x.date === pick.recDate && x.videoId === pick.videoId; })[0] ||
-        { date: pick.recDate || r.date, videoId: pick.videoId };
-      showTodayResult(pr);
-      return;
-    }
-
     var info = recNote(r, false);
     info.appendChild(btn);
     box.appendChild(info);
+
     btn.addEventListener("click", function () {
       btn.disabled = true;
       var isNew = !owned[r.videoId];
@@ -396,11 +404,23 @@
         owned[r.videoId] = (owned[r.videoId] || 0) + 1;
         saveOwned();
       }
-      saveTodayPick(r);
       renderZukan();
-      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      back.classList.add("charging", "glow-" + (recVideo(r).rarity || "N"));
-      setTimeout(function () { showTodayResult(r, { isNew: isNew, animate: true }); }, reduce ? 0 : REVEAL_MS);
+      slot.innerHTML = "";
+      var b = el("div", "card-back charging god");
+      b.appendChild(el("span", null, "？"));
+      slot.appendChild(b);
+      godPull(function () {
+        slot.innerHTML = "";
+        var card = cardEl(recVideo(r), { isNew: isNew, large: true });
+        card.classList.add("god-card");
+        if (!reducedMotion()) card.classList.add("reveal");
+        slot.appendChild(card);
+        var note = recNote(r, true);
+        btn.textContent = "もう一回引く";
+        btn.disabled = false;
+        note.appendChild(btn);
+        box.replaceChild(note, box.lastChild);
+      });
     });
   }
 
