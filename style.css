@@ -76,7 +76,9 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
 
 /* 今日のおすすめ：常時神引き演出（SPEC-006、SPEC-008 でモダン化）
    色は白〜金（--god-gold）＋差し色ラベンダー（--god-accent）のみ。点滅・シェイク・虹色は使わない。
-   タイムライン（約2.6秒）: 0–0.4s 暗転 / 0.2–1.05s 光のタメと収束 / 1.05s ブルーム＋リング＋粒子 / 1.3s〜 タイトル / 2.6s 退場→カード着地 */
+   SPEC-009 で前段にティザーを追加し、全体は約4.9秒。
+   タイムライン: 0–1.95s ティザー×3（0.65s ずつ：拡大サムネのパン＋セリフ）/ 1.95s サムネ全体 /
+   2.25s〜 神引き本体（以下はここを0とした SPEC-008 の約2.6秒: 0.2–1.05s 光のタメと収束 / 1.05s ブルーム＋リング＋粒子 / 1.3s〜 タイトル / 2.6s 退場→カード着地） */
 :root { --god-gold: 255, 214, 140; --god-white: 255, 250, 240; --god-accent: 200, 170, 255; }
 .card-back.god {
   --glow: rgb(var(--god-gold)); border-style: solid; border-color: rgba(var(--god-gold), 0.7); color: #fff;
@@ -193,6 +195,67 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
 @keyframes godrise {
   from { opacity: 0; transform: translateY(10px); filter: blur(4px); }
   to   { opacity: 1; transform: none; filter: blur(0); }
+}
+/* SPEC-009 ティザー: サムネイルの一部を超拡大してゆっくりパン。拡大位置は固定パターン（z0 左上寄り / z1 中央 / z2 右下寄り）。
+   画像解析はしないので、何が映るかはサムネイル次第。 */
+.god-zoom {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+  animation: godzoomfade 0.65s linear both;
+}
+.god-zoom::after { /* 文字が読めるよう周辺と中央を少し落とす */
+  content: ""; position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, transparent 32%, rgba(6, 4, 12, 0.62) 44%, rgba(6, 4, 12, 0.62) 56%, transparent 68%),
+    radial-gradient(ellipse at 50% 50%, rgba(8, 6, 14, 0.2) 0%, rgba(4, 3, 8, 0.75) 100%);
+}
+.god-zoom img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  filter: saturate(1.05) contrast(1.05);
+  animation-timing-function: cubic-bezier(.25, .1, .25, 1); animation-fill-mode: both;
+}
+.god-zoom.z0 img { transform-origin: 22% 26%; animation-name: godpan0; }
+.god-zoom.z1 img { transform-origin: 50% 46%; animation-name: godpan1; }
+.god-zoom.z2 img { transform-origin: 78% 74%; animation-name: godpan2; }
+@keyframes godpan0 { from { transform: scale(3.4) translate(2.5%, 1.5%); } to { transform: scale(3.6) translate(-2.5%, -1%); } }
+@keyframes godpan1 { from { transform: scale(3.0) translate(0, 3%); } to { transform: scale(3.2) translate(0, -3%); } }
+@keyframes godpan2 { from { transform: scale(3.4) translate(-2.5%, -1.5%); } to { transform: scale(3.6) translate(2.5%, 1%); } }
+@keyframes godzoomfade {
+  0% { opacity: 0; } 16% { opacity: 1; } 82% { opacity: 1; } 100% { opacity: 0; }
+}
+/* セリフ: SPEC-008 のタイポ踏襲（細め・字間広め・余白多め） */
+.god-line {
+  position: absolute; left: 50%; top: 50%; width: min(84vw, 900px); transform: translate(-50%, -50%);
+  text-align: center; pointer-events: none;
+  animation: godline 0.65s cubic-bezier(.22, 1, .36, 1) both;
+}
+.god-line span {
+  display: inline-block; padding: 0 0.6em;
+  font-size: clamp(1.35rem, 6.2vw, 2.8rem); font-weight: 300; line-height: 1.6;
+  letter-spacing: 0.22em; color: rgb(var(--god-white)); word-break: break-word;
+  text-shadow: 0 0 14px rgba(var(--god-gold), 0.6), 0 0 2px rgba(0, 0, 0, 0.9), 0 2px 14px rgba(0, 0, 0, 0.8);
+}
+@keyframes godline {
+  0%   { opacity: 0; letter-spacing: 0.4em; filter: blur(6px); }
+  22%  { opacity: 1; letter-spacing: 0.22em; filter: blur(0); }
+  80%  { opacity: 1; }
+  100% { opacity: 0; filter: blur(3px); }
+}
+/* 全体表示: サムネイル全体を見せ、光の収束とブルームに溶けていく */
+.god-full {
+  position: absolute; left: 50%; top: 50%; width: min(86vw, 720px); aspect-ratio: 16 / 9;
+  transform: translate(-50%, -50%); pointer-events: none;
+}
+.god-full img {
+  width: 100%; height: 100%; object-fit: cover; border-radius: 10px; display: block;
+  box-shadow: 0 0 0 1px rgba(var(--god-gold), 0.35), 0 0 60px rgba(var(--god-gold), 0.25);
+  animation: godfull 1.8s cubic-bezier(.22, 1, .36, 1) both;
+}
+@keyframes godfull {
+  0%   { opacity: 0; transform: scale(1.12); filter: blur(8px); }
+  16%  { opacity: 1; transform: scale(1); filter: blur(0); }
+  62%  { opacity: 0.9; transform: scale(0.99); filter: blur(0); }
+  82%  { opacity: 0.22; transform: scale(0.97); filter: blur(2px); }
+  100% { opacity: 0.14; transform: scale(0.97); filter: blur(3px); }
 }
 /* カードは静かに着地し、金の縁と穏やかな光だけを残す */
 .today .card.god-card {

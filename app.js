@@ -302,20 +302,150 @@
 
   // 今日のおすすめはページを開くたびに1回引ける専用ガチャ（SPEC-006/007）。毎回その日の最新おすすめが出る。
   // 演出はレア度によらず常に最大級の「神引き」。旧版の引き済み記録（localStorage）は参照しない。
-  var GOD_MS = 2600;
+  // SPEC-009: 神引きの前に「サムネイルの一部を超拡大＋タイトルのセリフ」のティザーを3回挟み、全体を約4.9秒にする。
+  var TEASE_MS = 650;   // ティザー1回の長さ（×3回）
+  var FULL_LEAD_MS = 300; // サムネイル全体を見せてから光の演出が始まるまでの間
+  var GOD_MS = 2600;    // 神引き本体（SPEC-008 の長さのまま）
 
   function reducedMotion() {
     return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }
 
-  // 画面全体を使う神引き演出（SPEC-008 でモダン化）。終わったら done を呼ぶ。
-  // 構成: 暗転と余白 → 中心の光がタメて収束 → ブルーム（白〜金）と衝撃リング → 物理パーティクル
+  // タイトルをセリフ用に最大3つへ分ける（SPEC-009）。
+  // 区切りの優先順: タグ（【】などの括弧）→ 読点・句点・感嘆符など → スペース → 文字数で3等分。
+  // 区切りで3つ以上に分かれたら、文字数がなるべく均等になるよう隣同士をまとめて3つにする。
+  // 中身の無い断片（記号だけ等）は捨てるので、結果は2つ以下になることもある。
+  var SPLIT_LEVELS = [
+    /[【】\[\]「」『』〈〉《》（）()]/,
+    /[、。，,．！!？?・／\/～〜]/,
+    /\s/
+  ];
+  function cleanLine(t) {
+    return t.replace(/[【】\[\]「」『』〈〉《》]/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function meaningful(t) { return /[\p{L}\p{N}]/u.test(t); }
+  function splitTitle(title) {
+    var text = String(title || "");
+    var spans = [[0, text.length]];
+    for (var lv = 0; lv < SPLIT_LEVELS.length && spans.length < 3; lv++) {
+      var re = SPLIT_LEVELS[lv], next = [];
+      spans.forEach(function (sp) {
+        var s = sp[0];
+        for (var i = sp[0]; i < sp[1]; i++) {
+          if (re.test(text.charAt(i))) {
+            // 区切り文字は直前の断片に付ける（「！」「、」などが行頭に来ないように）
+            if (i + 1 > s) next.push([s, i + 1]);
+            s = i + 1;
+          }
+        }
+        if (s < sp[1]) next.push([s, sp[1]]);
+      });
+      spans = next.filter(function (sp) { return meaningful(cleanLine(text.slice(sp[0], sp[1]))); });
+      if (!spans.length) spans = [[0, text.length]];
+    }
+    var parts;
+    if (spans.length >= 3) {
+      parts = groupSpans(text, spans);
+    } else {
+      // 区切りで3つに分けられない場合は文字数で概ね3等分する
+      var chars = Array.from(cleanLine(text));
+      var n = Math.max(1, Math.min(3, Math.floor(chars.length / 2)));
+      parts = [];
+      for (var k = 0; k < n; k++) {
+        parts.push(chars.slice(Math.round(chars.length * k / n), Math.round(chars.length * (k + 1) / n)).join(""));
+      }
+    }
+    return parts.map(cleanLine).filter(meaningful).slice(0, 3);
+  }
+  // 断片を順番どおりに3グループへまとめる。最長グループの文字数が最小になる切れ目を選ぶ。
+  function groupSpans(text, spans) {
+    function len(a, b) { return cleanLine(text.slice(spans[a][0], spans[b - 1][1])).length; }
+    var n = spans.length, best = null;
+    for (var i = 1; i < n - 1; i++) {
+      for (var j = i + 1; j < n; j++) {
+        var m = Math.max(len(0, i), len(i, j), len(j, n));
+        if (!best || m < best.m) best = { m: m, i: i, j: j };
+      }
+    }
+    return [[0, best.i], [best.i, best.j], [best.j, n]].map(function (g) {
+      return text.slice(spans[g[0]][0], spans[g[1] - 1][1]);
+    });
+  }
+
+  // 画面全体を使う神引き演出（SPEC-008 でモダン化、SPEC-009 でティザー追加）。終わったら done を呼ぶ。
+  // 構成: [ティザー×3] サムネイルの一部を超拡大してゆっくりパン＋中央にタイトルのセリフ（拡大位置は 左上→中央→右下 の固定パターン）
+  //       → [全体表示] サムネイル全体を見せる
+  //       → [神引き] 中心の光がタメて収束 → ブルーム（白〜金）と衝撃リング → 物理パーティクル
   //       → 細身・字間広めの「神引き」 → フェードアウトしてカードが静かに決まる。色は白・金＋差し色（ラベンダー）のみ。
-  function godPull(done) {
+  // opts.thumb が無い場合はティザーと全体表示を省き、SPEC-008 の演出だけを行う。どの時点でもタップでスキップできる。
+  function godPull(done, opts) {
+    opts = opts || {};
     if (reducedMotion()) { done(); return; }
     var ov = el("div", "god-overlay");
     ov.setAttribute("aria-hidden", "true");
     ov.appendChild(el("div", "god-veil"));
+    document.body.appendChild(ov);
+
+    var finished = false, timers = [], stopParticles = function () {};
+    function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+    function finish() {
+      if (finished) return;
+      finished = true;
+      timers.forEach(clearTimeout);
+      ov.classList.add("out");
+      setTimeout(function () { stopParticles(); if (ov.parentNode) ov.parentNode.removeChild(ov); }, 450);
+      done();
+    }
+    ov.addEventListener("click", finish);
+
+    var godAt = 0;
+    if (opts.thumb) {
+      var lines = splitTitle(opts.title);
+      for (var i = 0; i < 3; i++) {
+        (function (i) {
+          later(function () { tease(ov, opts.thumb, i, lines[i]); }, i * TEASE_MS);
+        })(i);
+      }
+      later(function () {
+        var full = el("div", "god-full");
+        var img = el("img");
+        img.src = opts.thumb;
+        img.alt = "";
+        img.onerror = function () { full.style.display = "none"; };
+        full.appendChild(img);
+        ov.insertBefore(full, ov.children[1] || null);
+      }, 3 * TEASE_MS);
+      godAt = 3 * TEASE_MS + FULL_LEAD_MS;
+    }
+    later(function () { stopParticles = godBurst(ov); }, godAt);
+    later(finish, godAt + GOD_MS);
+  }
+
+  // ティザー1回分: 拡大したサムネイル（パンする）と中央のセリフ。前の回の要素は入れ替える。
+  function tease(ov, thumb, i, line) {
+    var old = ov.querySelectorAll(".god-zoom, .god-line");
+    for (var k = 0; k < old.length; k++) ov.removeChild(old[k]);
+    var zoom = el("div", "god-zoom z" + i);
+    zoom.style.animationDuration = TEASE_MS + "ms";
+    var img = el("img");
+    img.src = thumb;
+    img.alt = "";
+    img.onerror = function () { zoom.style.display = "none"; };
+    img.style.animationDuration = TEASE_MS + "ms";
+    zoom.appendChild(img);
+    ov.appendChild(zoom);
+    if (line) {
+      var t = el("div", "god-line");
+      t.appendChild(el("span", null, line));
+      t.style.animationDuration = TEASE_MS + "ms";
+      ov.appendChild(t);
+    }
+  }
+
+  // SPEC-008 の神引き本体（光の収束→解放→粒子→タイポ）。粒子の停止関数を返す。
+  function godBurst(ov) {
+    var old = ov.querySelectorAll(".god-zoom, .god-line");
+    for (var k = 0; k < old.length; k++) ov.removeChild(old[k]);
     ov.appendChild(el("div", "god-rays"));
     var canvas = document.createElement("canvas");
     canvas.className = "god-particles";
@@ -330,19 +460,7 @@
     title.appendChild(el("span", "god-text", "神引き"));
     title.appendChild(el("span", "god-sub", "推しは引くもの"));
     ov.appendChild(title);
-    document.body.appendChild(ov);
-
-    var stopParticles = runParticles(canvas, 1050);
-    var finished = false;
-    function finish() {
-      if (finished) return;
-      finished = true;
-      ov.classList.add("out");
-      setTimeout(function () { stopParticles(); if (ov.parentNode) ov.parentNode.removeChild(ov); }, 450);
-      done();
-    }
-    ov.addEventListener("click", finish);
-    setTimeout(finish, GOD_MS);
+    return runParticles(canvas, 1050);
   }
 
   // 重力と空気抵抗のある光の粒。burstAt ミリ秒で中心から弾け、ゆっくり落ちながら消える。
@@ -480,16 +598,17 @@
       var b = el("div", "card-back charging god");
       b.appendChild(el("span", null, "？"));
       slot.appendChild(b);
+      var rv = recVideo(r);
       godPull(function () {
         slot.innerHTML = "";
-        var card = cardEl(recVideo(r), { isNew: isNew, large: true });
+        var card = cardEl(rv, { isNew: isNew, large: true });
         card.classList.add("god-card");
         if (!reducedMotion()) card.classList.add("reveal");
         slot.appendChild(card);
         // 引き終わったら結果カードだけを残し、ボタンは出さない（SPEC-007）。
         // 再読み込みすればまた引ける。引き済みの記録は残さない。
         box.replaceChild(recNote(r, true), box.lastChild);
-      });
+      }, { thumb: rv.thumbnail || thumbOf(null, r.videoId), title: r.title || rv.title });
     });
   }
 
