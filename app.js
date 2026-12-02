@@ -308,42 +308,113 @@
     return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }
 
-  // 画面全体を使う神引き演出。終わったら done を呼ぶ。
+  // 画面全体を使う神引き演出（SPEC-008 でモダン化）。終わったら done を呼ぶ。
+  // 構成: 暗転と余白 → 中心の光がタメて収束 → ブルーム（白〜金）と衝撃リング → 物理パーティクル
+  //       → 細身・字間広めの「神引き」 → フェードアウトしてカードが静かに決まる。色は白・金＋差し色（ラベンダー）のみ。
   function godPull(done) {
     if (reducedMotion()) { done(); return; }
     var ov = el("div", "god-overlay");
     ov.setAttribute("aria-hidden", "true");
+    ov.appendChild(el("div", "god-veil"));
     ov.appendChild(el("div", "god-rays"));
-    ov.appendChild(el("div", "god-rainbow"));
-    ov.appendChild(el("div", "god-flash"));
-    var orb = el("div", "god-orb");
-    ov.appendChild(orb);
-    ov.appendChild(el("div", "god-text", "神引き"));
-    ov.appendChild(el("div", "god-sub", "★ 推しは引くもの ★"));
-    var colors = ["#ffd54a", "#ff6fa8", "#7ad7ff", "#b98cff", "#7dffb0", "#ff9a3c", "#ffffff"];
-    for (var i = 0; i < 140; i++) {
-      var c = el("i", "god-confetti" + (i % 5 === 0 ? " star" : ""));
-      c.style.left = (Math.random() * 100) + "%";
-      c.style.background = colors[i % colors.length];
-      c.style.animationDelay = (0.5 + Math.random() * 1.4) + "s";
-      c.style.animationDuration = (1.6 + Math.random() * 1.6) + "s";
-      c.style.setProperty("--dx", (Math.random() * 240 - 120) + "px");
-      c.style.setProperty("--rot", (Math.random() * 1440 - 720) + "deg");
-      ov.appendChild(c);
-    }
+    var canvas = document.createElement("canvas");
+    canvas.className = "god-particles";
+    ov.appendChild(canvas);
+    ov.appendChild(el("div", "god-converge"));
+    ov.appendChild(el("div", "god-core"));
+    ov.appendChild(el("div", "god-ring"));
+    ov.appendChild(el("div", "god-ring r2"));
+    ov.appendChild(el("div", "god-bloom"));
+    var title = el("div", "god-title");
+    title.appendChild(el("span", "god-kicker", "GOD PULL"));
+    title.appendChild(el("span", "god-text", "神引き"));
+    title.appendChild(el("span", "god-sub", "推しは引くもの"));
+    ov.appendChild(title);
     document.body.appendChild(ov);
-    document.body.classList.add("god-shake");
+
+    var stopParticles = runParticles(canvas, 1050);
     var finished = false;
     function finish() {
       if (finished) return;
       finished = true;
-      document.body.classList.remove("god-shake");
       ov.classList.add("out");
-      setTimeout(function () { if (ov.parentNode) ov.parentNode.removeChild(ov); }, 500);
+      setTimeout(function () { stopParticles(); if (ov.parentNode) ov.parentNode.removeChild(ov); }, 450);
       done();
     }
     ov.addEventListener("click", finish);
     setTimeout(finish, GOD_MS);
+  }
+
+  // 重力と空気抵抗のある光の粒。burstAt ミリ秒で中心から弾け、ゆっくり落ちながら消える。
+  function runParticles(canvas, burstAt) {
+    var ctx = canvas.getContext && canvas.getContext("2d");
+    if (!ctx) return function () {};
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = window.innerWidth, h = window.innerHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    ctx.scale(dpr, dpr);
+    var palette = [[255, 255, 255], [255, 226, 160], [255, 200, 110], [214, 180, 255]];
+    var weights = [0.3, 0.35, 0.2, 0.15];
+    function pick() {
+      var r = Math.random(), acc = 0;
+      for (var k = 0; k < weights.length; k++) { acc += weights[k]; if (r < acc) return palette[k]; }
+      return palette[0];
+    }
+    var cx = w / 2, cy = h / 2, scale = Math.min(w, h) / 700;
+    var parts = [], embers = [];
+    for (var i = 0; i < 150; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var sp = (4 + Math.pow(Math.random(), 0.6) * 16) * Math.max(scale, 0.6);
+      parts.push({
+        x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 3 * scale,
+        r: 0.8 + Math.random() * 2.2, life: 0, max: 70 + Math.random() * 70, c: pick()
+      });
+    }
+    // タメの間に中心へ吸い込まれる微かな光
+    for (var j = 0; j < 40; j++) {
+      var a2 = Math.random() * Math.PI * 2, d = (180 + Math.random() * 260) * Math.max(scale, 0.6);
+      embers.push({ a: a2, d: d, d0: d, r: 0.6 + Math.random() * 1.4, delay: Math.random() * 400, c: pick() });
+    }
+    var start = performance.now(), raf = 0, last = start, stopped = false;
+    function dot(x, y, r, c, alpha) {
+      var g = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
+      g.addColorStop(0, "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + alpha + ")");
+      g.addColorStop(0.25, "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + (alpha * 0.5) + ")");
+      g.addColorStop(1, "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r * 4, 0, Math.PI * 2); ctx.fill();
+    }
+    function frame(now) {
+      if (stopped) return;
+      var t = now - start;
+      var step = Math.min((now - last) / 16.67, 3);
+      last = now;
+      ctx.clearRect(0, 0, w, h);
+      ctx.globalCompositeOperation = "lighter";
+      if (t < burstAt) {
+        embers.forEach(function (e) {
+          var p = Math.max(0, Math.min(1, (t - 150 - e.delay) / (burstAt - 250 - e.delay)));
+          if (p <= 0) return;
+          var ease = p * p * p;
+          var dd = e.d0 * (1 - ease);
+          var x = cx + Math.cos(e.a + ease * 0.8) * dd, y = cy + Math.sin(e.a + ease * 0.8) * dd;
+          dot(x, y, e.r, e.c, Math.min(1, p * 2) * 0.8);
+        });
+      } else {
+        var drag = Math.pow(0.955, step), grav = 0.16 * Math.max(scale, 0.6) * step;
+        parts.forEach(function (p) {
+          if (p.life > p.max) return;
+          p.vx *= drag; p.vy = p.vy * drag + grav;
+          p.x += p.vx * step; p.y += p.vy * step; p.life += step;
+          var k = 1 - p.life / p.max;
+          var tw = 0.75 + 0.25 * Math.sin((p.life + p.r * 10) * 0.3);
+          dot(p.x, p.y, p.r, p.c, Math.max(0, k * k) * tw);
+        });
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+    return function () { stopped = true; cancelAnimationFrame(raf); };
   }
 
   // videos.json に無い動画でもカードが壊れないよう、おすすめ側の情報で補う。
