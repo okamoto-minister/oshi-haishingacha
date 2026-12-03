@@ -304,7 +304,9 @@
   // 演出はレア度によらず常に最大級の「神引き」。旧版の引き済み記録（localStorage）は参照しない。
   // SPEC-009: 神引きの前に「サムネイルの一部を超拡大＋タイトルのセリフ」のティザーを3回挟む。
   // SPEC-010: セリフが読めるようティザー1回を約1秒に延ばし、全体を約5.9秒（1.0秒×3＋0.3秒＋2.6秒）にする。
-  var TEASE_MS = 1000;  // ティザー1回の長さ（×3回）
+  // SPEC-011: ティザー1回を約1.4秒に延ばす（セリフ・パンも連動）。全体は約7.1秒（1.4秒×3＋0.3秒＋2.6秒）。
+  //           ティザー中と解放時に星型のグリントを控えめに瞬かせる。タイポは種別で「神配信」「神動画」を出し分ける。
+  var TEASE_MS = 1400;  // ティザー1回の長さ（×3回）
   var FULL_LEAD_MS = 300; // サムネイル全体を見せてから光の演出が始まるまでの間
   var GOD_MS = 2600;    // 神引き本体（SPEC-008 の長さのまま）
 
@@ -377,7 +379,7 @@
   // 構成: [ティザー×3] サムネイルの一部を超拡大してゆっくりパン＋中央にタイトルのセリフ（拡大位置は 左上→中央→右下 の固定パターン）
   //       → [全体表示] サムネイル全体を見せる
   //       → [神引き] 中心の光がタメて収束 → ブルーム（白〜金）と衝撃リング → 物理パーティクル
-  //       → 細身・字間広めの「神引き」 → フェードアウトしてカードが静かに決まる。色は白・金＋差し色（ラベンダー）のみ。
+  //       → 細身・字間広めの「神配信」/「神動画」（SPEC-011） → フェードアウトしてカードが静かに決まる。色は白・金＋差し色（ラベンダー）のみ。
   // opts.thumb が無い場合はティザーと全体表示を省き、SPEC-008 の演出だけを行う。どの時点でもタップでスキップできる。
   function godPull(done, opts) {
     opts = opts || {};
@@ -404,7 +406,7 @@
       var lines = splitTitle(opts.title);
       for (var i = 0; i < 3; i++) {
         (function (i) {
-          later(function () { tease(ov, opts.thumb, i, lines[i]); }, i * TEASE_MS);
+          later(function () { tease(ov, opts.thumb, i, lines[i]); glints(ov, 4, 200, TEASE_MS - 300, "tease"); }, i * TEASE_MS);
         })(i);
       }
       later(function () {
@@ -418,7 +420,7 @@
       }, 3 * TEASE_MS);
       godAt = 3 * TEASE_MS + FULL_LEAD_MS;
     }
-    later(function () { stopParticles = godBurst(ov); }, godAt);
+    later(function () { stopParticles = godBurst(ov, opts.isLive); glints(ov, 12, 1000, 1400, "burst"); }, godAt);
     later(finish, godAt + GOD_MS);
   }
 
@@ -444,7 +446,9 @@
   }
 
   // SPEC-008 の神引き本体（光の収束→解放→粒子→タイポ）。粒子の停止関数を返す。
-  function godBurst(ov) {
+  // isLive が true ならライブ配信アーカイブとして「神配信」、それ以外（判定不能を含む）は「神動画」。
+  function godWord(isLive) { return isLive === true ? "神配信" : "神動画"; }
+  function godBurst(ov, isLive) {
     var old = ov.querySelectorAll(".god-zoom, .god-line");
     for (var k = 0; k < old.length; k++) ov.removeChild(old[k]);
     ov.appendChild(el("div", "god-rays"));
@@ -457,11 +461,30 @@
     ov.appendChild(el("div", "god-ring r2"));
     ov.appendChild(el("div", "god-bloom"));
     var title = el("div", "god-title");
-    title.appendChild(el("span", "god-kicker", "GOD PULL"));
-    title.appendChild(el("span", "god-text", "神引き"));
+    title.appendChild(el("span", "god-kicker", isLive === true ? "GOD STREAM" : "GOD VIDEO"));
+    title.appendChild(el("span", "god-text", godWord(isLive)));
     title.appendChild(el("span", "god-sub", "推しは引くもの"));
     ov.appendChild(title);
     return runParticles(canvas, 1050);
+  }
+
+  // SPEC-011 キラキラ: 小さな4点星のグリントを count 個、delay〜delay+span ミリ秒の間にばらけて瞬かせる。
+  // 色は白・金・ラベンダーのみ。1つの星は一度だけふわっと瞬いて消える（点滅の繰り返しはしない）。
+  function glints(ov, count, delay, span, kind) {
+    var box = el("div", "god-glints " + kind);
+    var colors = ["white", "gold", "gold", "accent"];
+    for (var i = 0; i < count; i++) {
+      var g = el("span", "glint " + colors[Math.floor(Math.random() * colors.length)]);
+      // 中央のセリフ・タイポを避け、画面の上下寄りに散らす
+      var top = Math.random() < 0.5 ? 8 + Math.random() * 28 : 64 + Math.random() * 28;
+      g.style.left = (6 + Math.random() * 88) + "%";
+      g.style.top = top + "%";
+      g.style.setProperty("--s", (kind === "burst" ? 10 + Math.random() * 14 : 7 + Math.random() * 9).toFixed(1) + "px");
+      g.style.animationDelay = Math.round(delay + Math.random() * span) + "ms";
+      box.appendChild(g);
+    }
+    ov.appendChild(box);
+    setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, delay + span + 1200);
   }
 
   // 重力と空気抵抗のある光の粒。burstAt ミリ秒で中心から弾け、ゆっくり落ちながら消える。
@@ -540,16 +563,16 @@
   function recVideo(r) {
     return byId[r.videoId] || {
       id: r.videoId, title: r.title || r.videoId, url: watchUrl(r.videoId),
-      thumbnail: thumbOf(null, r.videoId), rarity: "", viewCount: 0
+      thumbnail: thumbOf(null, r.videoId), rarity: "", viewCount: 0, isLive: false
     };
   }
 
-  function recNote(r, drawn) {
+  function recNote(r, drawn, isLive) {
     var info = el("div", "today-info");
     var d = r.date === todayJst() ? r.date + " のおすすめ" : r.date + " のおすすめ（最新の過去分）";
     info.appendChild(el("p", "date", d));
     if (drawn) {
-      info.appendChild(el("p", "drawn", "神引き！"));
+      info.appendChild(el("p", "drawn", godWord(isLive) + "！"));
       if (r.reason) info.appendChild(el("p", "reason", r.reason));
       if (r.highlight) info.appendChild(el("p", "highlight", "見どころ: " + r.highlight));
       var go = el("a", "watch", "YouTube で見る");
@@ -608,8 +631,8 @@
         slot.appendChild(card);
         // 引き終わったら結果カードだけを残し、ボタンは出さない（SPEC-007）。
         // 再読み込みすればまた引ける。引き済みの記録は残さない。
-        box.replaceChild(recNote(r, true), box.lastChild);
-      }, { thumb: rv.thumbnail || thumbOf(null, r.videoId), title: r.title || rv.title });
+        box.replaceChild(recNote(r, true, rv.isLive), box.lastChild);
+      }, { thumb: rv.thumbnail || thumbOf(null, r.videoId), title: r.title || rv.title, isLive: rv.isLive });
     });
   }
 
@@ -686,8 +709,11 @@
 
     var gen = data.generatedAt ? new Date(data.generatedAt).toLocaleString("ja-JP") : "-";
     $("meta").textContent = "収録 " + videos.length + " 枚 ／ データ更新 " + gen;
-    $("rates").textContent =
-      "出現率: " + RATES.map(function (r) { return r.rarity + " " + r.rate + "%"; }).join(" / ");
+    // 出現率はデータに存在するレア度だけで按分して表示する（drawOne と同じ計算。SPEC-011 で全 LR なら「LR 100%」）。
+    var present = RATES.filter(function (r) { return (byRarity[r.rarity] || []).length > 0; });
+    var sum = present.reduce(function (s, r) { return s + r.rate; }, 0);
+    $("rates").textContent = present.length ?
+      "出現率: " + present.map(function (r) { return r.rarity + " " + (Math.round(r.rate / sum * 1000) / 10) + "%"; }).join(" / ") : "";
 
     var ok = videos.length > 0;
     $("pull1").disabled = !ok;

@@ -29,7 +29,7 @@ API_BASE = "https://www.googleapis.com/youtube/v3"
 CHANNEL_HANDLE = "@KotoshiroNiito"
 SHORTS_MAX_SEC = 60
 
-RARITY_REST = "N"
+RARITY_REST = classify.ALL_RARITY  # 仮置き。最終的なレア度は classify.assign_rarity が付ける（SPEC-011: 全 LR）
 
 
 def api_get(path: str, params: dict, api_key: str) -> dict:
