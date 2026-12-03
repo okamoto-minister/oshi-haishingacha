@@ -1,5 +1,5 @@
 // 子兎白にぃと配信ガチャ（ビルド不要の素の JS）
-// データは data/videos.json と data/recommendations.json を読むだけ。
+// データは data/videos.json・data/recommendations.json・data/transcripts.json を読むだけ。
 // 所持記録は localStorage に保存し、サーバー送信はしない。
 (function () {
   "use strict";
@@ -21,6 +21,7 @@
   var byId = {};
   var byRarity = {};
   var labels = {};
+  var transcripts = {}; // SPEC-014: { videoId: [ { t: 開始秒, text: 行 } ] }。無い・読めない場合は空のまま
   var owned = loadOwned();
 
   function $(id) { return document.getElementById(id); }
@@ -362,6 +363,56 @@
     }
     return parts.map(cleanLine).filter(meaningful).slice(0, 3);
   }
+  // SPEC-014: おすすめのティザーのセリフ×3 を文字起こしから選ぶ。
+  // 候補は 5〜30 文字の行。動画を時間で前半・中盤・後半に分け、各区間から1行ずつ（区間内はランダム）選ぶ。
+  // 空の区間があれば残りの候補から補い、それでも3行に満たない分はタイトル分割で補う。
+  // 文字起こしが無い・形式が不正な動画は従来どおりタイトル3分割だけを使う。
+  var LINE_MIN = 5, LINE_MAX = 30;
+  function teaserLines(videoId, title, durationSec) {
+    var titleLines = splitTitle(title);
+    var raw = transcripts && Object.prototype.hasOwnProperty.call(transcripts, videoId) ? transcripts[videoId] : null;
+    if (!Array.isArray(raw)) return titleLines;
+    var seen = {}, cands = [];
+    raw.forEach(function (row) {
+      if (!row || typeof row.text !== "string") return;
+      var t = Number(row.t);
+      if (!isFinite(t) || t < 0) return;
+      var text = row.text.replace(/\s+/g, " ").trim();
+      var n = Array.from(text).length;
+      if (n < LINE_MIN || n > LINE_MAX || !meaningful(text) || seen[text]) return;
+      seen[text] = true;
+      cands.push({ t: t, text: text });
+    });
+    if (!cands.length) return titleLines;
+    cands.sort(function (a, b) { return a.t - b.t; });
+    var end = Number(durationSec) > 0 ? Number(durationSec) : 0;
+    end = Math.max(end, cands[cands.length - 1].t + 1);
+    var picked = [], used = [];
+    for (var k = 0; k < 3; k++) {
+      var lo = end * k / 3, hi = end * (k + 1) / 3;
+      var pool = [];
+      cands.forEach(function (c, i) { if (c.t >= lo && (c.t < hi || k === 2)) pool.push(i); });
+      if (pool.length) {
+        var idx = pool[Math.floor(Math.random() * pool.length)];
+        used[idx] = true;
+        picked.push(cands[idx]);
+      }
+    }
+    // 空の区間があった分は、まだ使っていない候補からランダムに補う
+    var rest = [];
+    cands.forEach(function (c, i) { if (!used[i]) rest.push(c); });
+    while (picked.length < 3 && rest.length) {
+      picked.push(rest.splice(Math.floor(Math.random() * rest.length), 1)[0]);
+    }
+    picked.sort(function (a, b) { return a.t - b.t; });
+    var lines = picked.map(function (c) { return c.text; });
+    // 候補が3行未満なら、足りない分をタイトル分割の先頭から補う（同じ文言は重ねない）
+    for (var j = 0; j < titleLines.length && lines.length < 3; j++) {
+      if (lines.indexOf(titleLines[j]) < 0) lines.push(titleLines[j]);
+    }
+    return lines;
+  }
+
   // 断片を順番どおりに3グループへまとめる。最長グループの文字数が最小になる切れ目を選ぶ。
   function groupSpans(text, spans) {
     function len(a, b) { return cleanLine(text.slice(spans[a][0], spans[b - 1][1])).length; }
@@ -406,7 +457,7 @@
 
     var godAt = 0;
     if (opts.thumb) {
-      var lines = splitTitle(opts.title);
+      var lines = opts.lines || splitTitle(opts.title);
       for (var i = 0; i < 3; i++) {
         (function (i) {
           later(function () {
@@ -731,7 +782,12 @@
         // 引き終わったら結果カードだけを残し、ボタンは出さない（SPEC-007）。
         // 再読み込みすればまた引ける。引き済みの記録は残さない。
         box.replaceChild(recNote(r, true, rv.isLive), box.lastChild);
-      }, { thumb: rv.thumbnail || thumbOf(null, r.videoId), title: r.title || rv.title, isLive: rv.isLive });
+      }, {
+        thumb: rv.thumbnail || thumbOf(null, r.videoId),
+        title: r.title || rv.title,
+        lines: teaserLines(r.videoId, r.title || rv.title, rv.durationSec),
+        isLive: rv.isLive
+      });
     });
   }
 
@@ -769,6 +825,16 @@
       li.appendChild(info);
       box.appendChild(li);
     });
+  }
+
+  // SPEC-014: 文字起こしは任意。無い・読めない・形式が違う場合は空のまま（タイトル3分割にフォールバック）。
+  function loadTranscripts() {
+    return fetch("data/transcripts.json", { cache: "no-cache" })
+      .then(function (res) { return res.ok ? res.json() : {}; })
+      .catch(function () { return {}; })
+      .then(function (raw) {
+        transcripts = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+      });
   }
 
   function loadRecs() {
@@ -839,5 +905,6 @@
     .catch(function (e) {
       $("meta").textContent = "データを読み込めませんでした（" + e.message + "）";
     })
+    .then(loadTranscripts)
     .then(loadRecs);
 })();
