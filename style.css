@@ -76,9 +76,9 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
 
 /* 今日のおすすめ：常時神引き演出（SPEC-006、SPEC-008 でモダン化）
    色は白〜金（--god-gold）＋差し色ラベンダー（--god-accent）のみ。点滅・シェイク・虹色は使わない。
-   SPEC-009 で前段にティザーを追加し、全体は約4.9秒。
-   タイムライン: 0–1.95s ティザー×3（0.65s ずつ：拡大サムネのパン＋セリフ）/ 1.95s サムネ全体 /
-   2.25s〜 神引き本体（以下はここを0とした SPEC-008 の約2.6秒: 0.2–1.05s 光のタメと収束 / 1.05s ブルーム＋リング＋粒子 / 1.3s〜 タイトル / 2.6s 退場→カード着地） */
+   SPEC-009 で前段にティザーを追加し、SPEC-010 でティザー1回を約1秒に延ばして全体は約5.9秒。
+   タイムライン: 0–3.0s ティザー×3（1.0s ずつ：拡大サムネのパン＋セリフ）/ 3.0s サムネ全体 /
+   3.3s〜 神引き本体（以下はここを0とした SPEC-008 の約2.6秒: 0.2–1.05s 光のタメと収束 / 1.05s ブルーム＋リング＋粒子 / 1.3s〜 タイトル / 2.6s 退場→カード着地） */
 :root { --god-gold: 255, 214, 140; --god-white: 255, 250, 240; --god-accent: 200, 170, 255; }
 .card-back.god {
   --glow: rgb(var(--god-gold)); border-style: solid; border-color: rgba(var(--god-gold), 0.7); color: #fff;
@@ -200,7 +200,7 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
    画像解析はしないので、何が映るかはサムネイル次第。 */
 .god-zoom {
   position: absolute; inset: 0; overflow: hidden; pointer-events: none;
-  animation: godzoomfade 0.65s linear both;
+  animation: godzoomfade 1s linear both;
 }
 .god-zoom::after { /* 文字が読めるよう周辺と中央を少し落とす */
   content: ""; position: absolute; inset: 0;
@@ -220,13 +220,14 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
 @keyframes godpan1 { from { transform: scale(3.0) translate(0, 3%); } to { transform: scale(3.2) translate(0, -3%); } }
 @keyframes godpan2 { from { transform: scale(3.4) translate(-2.5%, -1.5%); } to { transform: scale(3.6) translate(2.5%, 1%); } }
 @keyframes godzoomfade {
-  0% { opacity: 0; } 16% { opacity: 1; } 82% { opacity: 1; } 100% { opacity: 0; }
+  0% { opacity: 0; } 10% { opacity: 1; } 92% { opacity: 1; } 100% { opacity: 0; }
 }
-/* セリフ: SPEC-008 のタイポ踏襲（細め・字間広め・余白多め） */
+/* セリフ: SPEC-008 のタイポ踏襲（細め・字間広め・余白多め）。
+   SPEC-010: 1秒のうち約0.12秒で現れ、約0.78秒は完全に表示したまま、最後の約0.1秒で消える。 */
 .god-line {
   position: absolute; left: 50%; top: 50%; width: min(84vw, 900px); transform: translate(-50%, -50%);
   text-align: center; pointer-events: none;
-  animation: godline 0.65s cubic-bezier(.22, 1, .36, 1) both;
+  animation: godline 1s cubic-bezier(.22, 1, .36, 1) both;
 }
 .god-line span {
   display: inline-block; padding: 0 0.6em;
@@ -236,8 +237,8 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
 }
 @keyframes godline {
   0%   { opacity: 0; letter-spacing: 0.4em; filter: blur(6px); }
-  22%  { opacity: 1; letter-spacing: 0.22em; filter: blur(0); }
-  80%  { opacity: 1; }
+  12%  { opacity: 1; letter-spacing: 0.22em; filter: blur(0); }
+  90%  { opacity: 1; filter: blur(0); }
   100% { opacity: 0; filter: blur(3px); }
 }
 /* 全体表示: サムネイル全体を見せ、光の収束とブルームに溶けていく */
