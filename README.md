@@ -2,8 +2,8 @@
 
 VTuber「子兎白にぃと」（YouTube [@KotoshiroNiito](https://www.youtube.com/@KotoshiroNiito)）の配信アーカイブ・動画をカード化して引けるガチャです。非公式のファン制作物です。
 
-- サイト: https://okamoto-minister.github.io/oshi-haishingacha/
-- ビルド不要の静的サイト（素の HTML/CSS/JS）。GitHub Pages で main ブランチのルートから公開。
+- サイト: https://oshi-haishingacha.web.app/
+- ビルド不要の静的サイト（素の HTML/CSS/JS）。Firebase Hosting でリポのルートを公開（main への push で GitHub Actions が自動デプロイ）。
 - 実行時に API キーは使いません。画面は `data/videos.json` を読むだけです。
 - 引いたカード・所持状況はブラウザの localStorage にのみ保存します（サーバー送信なし）。
 
@@ -17,12 +17,14 @@ VTuber「子兎白にぃと」（YouTube [@KotoshiroNiito](https://www.youtube.c
 | `tools/fetch_videos.py` | データ生成スクリプト（YouTube Data API v3、標準ライブラリのみ） |
 | `tools/classify.py` | レア度ボーナス・シリーズ・メーカー／企画の判定（API 不要。単独でも再計算可） |
 | `.github/workflows/fetch-data.yml` | データ更新ワークフロー（手動実行） |
+| `.github/workflows/deploy-hosting.yml` | Firebase Hosting へのデプロイ（main への push・fetch-data 完了時。認証は Workload Identity Federation、値は GitHub Variables `GCP_WORKLOAD_IDENTITY_PROVIDER` / `GCP_SERVICE_ACCOUNT` / `FIREBASE_PROJECT_ID`） |
+| `firebase.json` | Hosting 設定（公開ディレクトリはリポのルート） |
 
 ## データ更新の手順
 
 1. リポの Settings → Secrets and variables → Actions に `YOUTUBE_API_KEY` を登録する（キーはファイルに書かない）。
 2. Actions タブで `fetch-data` を手動実行（Run workflow）する。
-3. `data/videos.json` に差分があれば自動でコミットされ、Pages に反映される。
+3. `data/videos.json` に差分があれば自動でコミットされ、続けて deploy-hosting が走ってサイトに反映される。
 
 ローカルで試す場合: `YOUTUBE_API_KEY=... python3 tools/fetch_videos.py --out data/videos.json`
 

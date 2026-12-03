@@ -1,0 +1,42 @@
+name: deploy-hosting
+
+# main への push（毎朝のおすすめ追加を含む）で Firebase Hosting へデプロイする。
+# fetch-data は GITHUB_TOKEN で push するため push イベントが発火しない。その完了時にも
+# デプロイして data/videos.json の更新を反映する。
+# 認証は Workload Identity Federation（キーレス）。値は GitHub Variables から読み、リポには資格情報を置かない。
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [fetch-data]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-hosting
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Deploy to Firebase Hosting
+        run: npx --yes firebase-tools@13 deploy --only hosting --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive
