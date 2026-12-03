@@ -29,8 +29,10 @@ RARITY_TIERS = [
     ("R", 0.30),
 ]
 RARITY_REST = "N"
-# 低い順。ボーナスはこの並びで +1 ずつ上げ、LR で頭打ち。
+# 低い順（集計表示用）。
 RARITY_ASC = ["N", "R", "SR", "SSR", "UR", "LR"]
+# SPEC-011: 全カード LR。上の RARITY_TIERS は旧方式（SPEC-003）の参考として残すが使わない。
+ALL_RARITY = "LR"
 
 SELF_NAMES = ("子兎白にぃと", "蒼ヰにと")
 ZENSEI_NAME = "蒼ヰにと"
@@ -154,23 +156,15 @@ def bonus_of(title: str) -> list[str]:
 
 
 def assign_rarity(videos: list[dict]) -> None:
-    """再生数の多い順に並べ、順位の上位パーセンタイルから基本レア度を付け、ボーナスで上げる。"""
-    ordered = sorted(videos, key=lambda v: v.get("viewCount", 0), reverse=True)
-    n = len(ordered)
-    for i, v in enumerate(ordered):
-        pct = i / n  # 0 が最上位
-        cum = 0.0
-        base = RARITY_REST
-        for name, share in RARITY_TIERS:
-            cum += share
-            if pct < cum:
-                base = name
-                break
-        bonus = bonus_of(v.get("title", ""))
-        idx = min(RARITY_ASC.index(base) + len(bonus), len(RARITY_ASC) - 1)
-        v["baseRarity"] = base
-        v["bonus"] = bonus
-        v["rarity"] = RARITY_ASC[idx]
+    """SPEC-011: 全カードを LR にする（「全部宝もん」）。
+
+    以前は再生数パーセンタイル＋タイトル由来ボーナスでレア度を付けていたが、
+    全件 LR に揃えた。bonus（歌ってみた・ゲスト等の判定結果）は情報として残す。
+    """
+    for v in videos:
+        v["baseRarity"] = ALL_RARITY
+        v["bonus"] = bonus_of(v.get("title", ""))
+        v["rarity"] = ALL_RARITY
 
 
 def assign_series(videos: list[dict]) -> dict:
