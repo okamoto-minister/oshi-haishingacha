@@ -77,9 +77,10 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
 /* 今日のおすすめ：常時神引き演出（SPEC-006、SPEC-008 でモダン化）
    色は白〜金（--god-gold）＋差し色ラベンダー（--god-accent）のみ。点滅・シェイク・虹色は使わない。
    SPEC-009 で前段にティザーを追加し、SPEC-010 でティザー1回を約1秒に延ばして全体は約5.9秒。
-   SPEC-011 でティザー1回を約1.4秒に延ばし全体は約7.1秒。ティザー中と解放時に星型グリント（.glint）を追加。
-   タイムライン: 0–4.2s ティザー×3（1.4s ずつ：拡大サムネのパン＋セリフ）/ 4.2s サムネ全体 /
-   4.5s〜 神引き本体（以下はここを0とした SPEC-008 の約2.6秒: 0.2–1.05s 光のタメと収束 / 1.05s ブルーム＋リング＋粒子 / 1.3s〜 タイトル / 2.6s 退場→カード着地） */
+   SPEC-011 でティザー1回を約1.4秒に延ばし全体は約7.1秒。
+   SPEC-012 でティザー1回を約2.8秒（全体約11.3秒）にし、キラキラを光の点が曲線をなぞる軌跡型（.god-trail canvas）に変更。
+   タイムライン: 0–8.4s ティザー×3（2.8s ずつ：拡大サムネのパン＋セリフ＋軌跡キラキラ）/ 8.4s サムネ全体 /
+   8.7s〜 神引き本体（以下はここを0とした SPEC-008 の約2.6秒: 0.2–1.05s 光のタメと収束 / 1.05s ブルーム＋リング＋粒子 / 1.3s〜 タイトル / 2.6s 退場→カード着地） */
 :root { --god-gold: 255, 214, 140; --god-white: 255, 250, 240; --god-accent: 200, 170, 255; }
 .card-back.god {
   --glow: rgb(var(--god-gold)); border-style: solid; border-color: rgba(var(--god-gold), 0.7); color: #fff;
@@ -201,7 +202,7 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
    画像解析はしないので、何が映るかはサムネイル次第。 */
 .god-zoom {
   position: absolute; inset: 0; overflow: hidden; pointer-events: none;
-  animation: godzoomfade 1.4s linear both;
+  animation: godzoomfade 2.8s linear both;
 }
 .god-zoom::after { /* 文字が読めるよう周辺と中央を少し落とす */
   content: ""; position: absolute; inset: 0;
@@ -225,11 +226,12 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
 }
 /* セリフ: SPEC-008 のタイポ踏襲（細め・字間広め・余白多め）。
    SPEC-010: 1秒のうち約0.12秒で現れ、約0.78秒は完全に表示したまま、最後の約0.1秒で消える。
-   SPEC-011: 1回を1.4秒に延長（JS で animation-duration を TEASE_MS に合わせる）。完全表示は約1.1秒になる。 */
+   SPEC-011: 1回を1.4秒に延長（JS で animation-duration を TEASE_MS に合わせる）。
+   SPEC-012: 1回を2.8秒に延長。約0.34秒で現れ、約2.2秒は完全に表示したまま、最後の約0.28秒で消える。 */
 .god-line {
   position: absolute; left: 50%; top: 50%; width: min(84vw, 900px); transform: translate(-50%, -50%);
   text-align: center; pointer-events: none;
-  animation: godline 1.4s cubic-bezier(.22, 1, .36, 1) both;
+  animation: godline 2.8s cubic-bezier(.22, 1, .36, 1) both;
 }
 .god-line span {
   display: inline-block; padding: 0 0.6em;
@@ -243,28 +245,8 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
   90%  { opacity: 1; filter: blur(0); }
   100% { opacity: 0; filter: blur(3px); }
 }
-/* SPEC-011 キラキラ: 小さな4点星のグリントが一度ずつふわっと瞬く。白・金・ラベンダーのみで控えめに。 */
-.god-glints { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
-.glint {
-  --s: 12px; --c: var(--god-gold);
-  position: absolute; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
-  opacity: 0; filter: drop-shadow(0 0 4px rgba(var(--c), 0.9)) drop-shadow(0 0 10px rgba(var(--c), 0.45));
-  animation: glint 1.1s cubic-bezier(.4, 0, .2, 1) both;
-}
-.glint::before {
-  content: ""; position: absolute; inset: 0;
-  background: radial-gradient(circle, rgb(var(--god-white)) 0%, rgb(var(--c)) 45%, rgba(var(--c), 0.6) 100%);
-  clip-path: polygon(50% 0%, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0% 50%, 43% 43%);
-}
-.glint.white  { --c: var(--god-white); }
-.glint.gold   { --c: var(--god-gold); }
-.glint.accent { --c: var(--god-accent); }
-.god-glints.tease .glint { animation-duration: 1.3s; }
-@keyframes glint {
-  0%   { opacity: 0; transform: scale(0.2) rotate(0deg); }
-  40%  { opacity: 0.95; transform: scale(1) rotate(25deg); }
-  100% { opacity: 0; transform: scale(0.3) rotate(60deg); }
-}
+/* SPEC-012 キラキラ（軌跡型）: JS が canvas に描く。ここでは重ね順だけ指定する。 */
+.god-trail { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
 /* 全体表示: サムネイル全体を見せ、光の収束とブルームに溶けていく */
 .god-full {
   position: absolute; left: 50%; top: 50%; width: min(86vw, 720px); aspect-ratio: 16 / 9;

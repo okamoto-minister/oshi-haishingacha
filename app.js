@@ -305,8 +305,10 @@
   // SPEC-009: 神引きの前に「サムネイルの一部を超拡大＋タイトルのセリフ」のティザーを3回挟む。
   // SPEC-010: セリフが読めるようティザー1回を約1秒に延ばし、全体を約5.9秒（1.0秒×3＋0.3秒＋2.6秒）にする。
   // SPEC-011: ティザー1回を約1.4秒に延ばす（セリフ・パンも連動）。全体は約7.1秒（1.4秒×3＋0.3秒＋2.6秒）。
-  //           ティザー中と解放時に星型のグリントを控えめに瞬かせる。タイポは種別で「神配信」「神動画」を出し分ける。
-  var TEASE_MS = 1400;  // ティザー1回の長さ（×3回）
+  //           タイポは種別で「神配信」「神動画」を出し分ける。
+  // SPEC-012: ティザー1回を約2.8秒に（×3で約8.4秒。セリフ・パンも連動）。全体は約11.3秒（2.8秒×3＋0.3秒＋2.6秒）。
+  //           キラキラは静的グリントをやめ、光の点が曲線をゆっくりなぞり、通った跡に星が残って遅れて消える「軌跡型」にする。
+  var TEASE_MS = 2800;  // ティザー1回の長さ（×3回）
   var FULL_LEAD_MS = 300; // サムネイル全体を見せてから光の演出が始まるまでの間
   var GOD_MS = 2600;    // 神引き本体（SPEC-008 の長さのまま）
 
@@ -389,7 +391,8 @@
     ov.appendChild(el("div", "god-veil"));
     document.body.appendChild(ov);
 
-    var finished = false, timers = [], stopParticles = function () {};
+    var finished = false, timers = [], stoppers = [];
+    function stopParticles() { stoppers.forEach(function (f) { f(); }); }
     function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
     function finish() {
       if (finished) return;
@@ -406,7 +409,11 @@
       var lines = splitTitle(opts.title);
       for (var i = 0; i < 3; i++) {
         (function (i) {
-          later(function () { tease(ov, opts.thumb, i, lines[i]); glints(ov, 4, 200, TEASE_MS - 300, "tease"); }, i * TEASE_MS);
+          later(function () {
+            tease(ov, opts.thumb, i, lines[i]);
+            // ティザー各回に1本、画面の上下寄りをゆっくりなぞる軌跡（中央のセリフは避ける）
+            stoppers.push(sparkTrail(ov, [TEASE_PATHS[i]], 250, TEASE_MS - 700));
+          }, i * TEASE_MS);
         })(i);
       }
       later(function () {
@@ -420,7 +427,11 @@
       }, 3 * TEASE_MS);
       godAt = 3 * TEASE_MS + FULL_LEAD_MS;
     }
-    later(function () { stopParticles = godBurst(ov, opts.isLive); glints(ov, 12, 1000, 1400, "burst"); }, godAt);
+    later(function () {
+      stoppers.push(godBurst(ov, opts.isLive));
+      // 解放時はタイポの上下を囲むように2本の弧を描く
+      stoppers.push(sparkTrail(ov, BURST_PATHS, 950, 1450));
+    }, godAt);
     later(finish, godAt + GOD_MS);
   }
 
@@ -468,23 +479,111 @@
     return runParticles(canvas, 1050);
   }
 
-  // SPEC-011 キラキラ: 小さな4点星のグリントを count 個、delay〜delay+span ミリ秒の間にばらけて瞬かせる。
-  // 色は白・金・ラベンダーのみ。1つの星は一度だけふわっと瞬いて消える（点滅の繰り返しはしない）。
-  function glints(ov, count, delay, span, kind) {
-    var box = el("div", "god-glints " + kind);
-    var colors = ["white", "gold", "gold", "accent"];
-    for (var i = 0; i < count; i++) {
-      var g = el("span", "glint " + colors[Math.floor(Math.random() * colors.length)]);
-      // 中央のセリフ・タイポを避け、画面の上下寄りに散らす
-      var top = Math.random() < 0.5 ? 8 + Math.random() * 28 : 64 + Math.random() * 28;
-      g.style.left = (6 + Math.random() * 88) + "%";
-      g.style.top = top + "%";
-      g.style.setProperty("--s", (kind === "burst" ? 10 + Math.random() * 14 : 7 + Math.random() * 9).toFixed(1) + "px");
-      g.style.animationDelay = Math.round(delay + Math.random() * span) + "ms";
-      box.appendChild(g);
+  // SPEC-012 キラキラ（軌跡型）: 光の点が曲線（3次ベジェ。弧や緩やかなS字）をゆっくり移動し、
+  // 通った跡に小さな4点星が残って、少し留まってからふわっと消える。「指でなぞった軌跡」のイメージ。
+  // 色は白・金・ラベンダーのみ。点滅の繰り返しや虹色は使わない。
+  // 座標は画面に対する割合（0〜1）。各パスは [始点, 制御点1, 制御点2, 終点]。
+  var TEASE_PATHS = [
+    [[0.06, 0.30], [0.30, 0.06], [0.62, 0.30], [0.94, 0.12]], // 上寄りを左→右へ緩やかなS字
+    [[0.94, 0.74], [0.70, 0.96], [0.32, 0.66], [0.06, 0.88]], // 下寄りを右→左へ緩やかなS字
+    [[0.10, 0.20], [0.40, 0.02], [0.70, 0.04], [0.92, 0.30]]  // 上寄りの大きな弧
+  ];
+  var BURST_PATHS = [
+    [[0.10, 0.36], [0.28, 0.10], [0.72, 0.10], [0.90, 0.36]], // タイポの上を弧
+    [[0.90, 0.66], [0.72, 0.92], [0.28, 0.92], [0.10, 0.66]]  // タイポの下を逆向きの弧
+  ];
+  var TRAIL_COLORS = [[255, 250, 240], [255, 214, 140], [255, 214, 140], [200, 170, 255]];
+  // paths を delay ミリ秒後から duration ミリ秒かけてなぞる。停止関数を返す。
+  function sparkTrail(ov, paths, delay, duration) {
+    var canvas = document.createElement("canvas");
+    canvas.className = "god-trail";
+    ov.appendChild(canvas);
+    var ctx = canvas.getContext && canvas.getContext("2d");
+    if (!ctx) return function () {};
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = window.innerWidth, h = window.innerHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    ctx.scale(dpr, dpr);
+    var unit = Math.max(Math.min(w, h) / 700, 0.6);
+    var HOLD = 700, FADE = 1100; // 星が残る時間と、その後ゆっくり消える時間
+    var stars = [], emitted = paths.map(function () { return 0; });
+    function bez(pts, t) {
+      var u = 1 - t;
+      return [
+        (u * u * u * pts[0][0] + 3 * u * u * t * pts[1][0] + 3 * u * t * t * pts[2][0] + t * t * t * pts[3][0]) * w,
+        (u * u * u * pts[0][1] + 3 * u * u * t * pts[1][1] + 3 * u * t * t * pts[2][1] + t * t * t * pts[3][1]) * h
+      ];
     }
-    ov.appendChild(box);
-    setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, delay + span + 1200);
+    function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+    function rgba(c, a) { return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")"; }
+    function glow(x, y, r, c, a) {
+      var g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, rgba([255, 250, 240], a));
+      g.addColorStop(0.3, rgba(c, a * 0.55));
+      g.addColorStop(1, rgba(c, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    function star(x, y, s, rot, c, a) {
+      ctx.save();
+      ctx.translate(x, y); ctx.rotate(rot);
+      ctx.fillStyle = rgba(c, a);
+      ctx.shadowColor = rgba(c, a * 0.9); ctx.shadowBlur = s * 1.6;
+      ctx.beginPath();
+      for (var k = 0; k < 8; k++) {
+        var r = k % 2 === 0 ? s : s * 0.16, ang = k * Math.PI / 4;
+        ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    var start = performance.now() + delay, raf = 0, stopped = false;
+    var end = duration + HOLD + FADE + 400;
+    function frame(now) {
+      if (stopped) return;
+      var t = now - start;
+      ctx.clearRect(0, 0, w, h);
+      if (t >= 0) {
+        var p = Math.min(1, t / duration);
+        paths.forEach(function (pts, pi) {
+          var e = ease(p);
+          // 進んだ分だけ一定間隔で星を置いていく（フレームレートに依存しない）
+          var steps = Math.floor(e * 70);
+          for (; emitted[pi] < steps; emitted[pi]++) {
+            var q = bez(pts, (emitted[pi] + Math.random()) / 70);
+            var jitter = 7 * unit;
+            stars.push({
+              x: q[0] + (Math.random() - 0.5) * jitter, y: q[1] + (Math.random() - 0.5) * jitter,
+              s: (2.5 + Math.random() * 4.5) * unit, rot: Math.random() * Math.PI,
+              c: TRAIL_COLORS[Math.floor(Math.random() * TRAIL_COLORS.length)],
+              born: t, hold: HOLD * (0.6 + Math.random() * 0.8), drift: (0.004 + Math.random() * 0.006) * unit
+            });
+          }
+          if (p < 1) {
+            var head = bez(pts, e);
+            glow(head[0], head[1], 22 * unit, [255, 214, 140], 0.85);
+            star(head[0], head[1], 9 * unit, t * 0.0015, [255, 250, 240], 0.95);
+          }
+        });
+        ctx.globalCompositeOperation = "lighter";
+        stars.forEach(function (st) {
+          var age = t - st.born;
+          var a = age < 160 ? age / 160 : age < st.hold ? 1 : Math.max(0, 1 - (age - st.hold) / FADE);
+          if (a <= 0) return;
+          var sz = st.s * (age < 160 ? 0.5 + 0.5 * age / 160 : 1 - 0.35 * (1 - a));
+          star(st.x, st.y + age * st.drift, sz, st.rot + age * 0.0006, st.c, a * 0.9);
+        });
+        ctx.globalCompositeOperation = "source-over";
+      }
+      if (t > end) { stop(); return; }
+      raf = requestAnimationFrame(frame);
+    }
+    function stop() {
+      stopped = true; cancelAnimationFrame(raf);
+      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+    }
+    raf = requestAnimationFrame(frame);
+    return stop;
   }
 
   // 重力と空気抵抗のある光の粒。burstAt ミリ秒で中心から弾け、ゆっくり落ちながら消える。
