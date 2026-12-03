@@ -21,7 +21,9 @@
   var byId = {};
   var byRarity = {};
   var labels = {};
-  var transcripts = {}; // SPEC-014: { videoId: [ { t: 開始秒, text: 行 } ] }。無い・読めない場合は空のまま
+  // SPEC-014/015: { videoId: { summary: 要約, lines: [ { t: 秒, text: 紹介ライン } ] } }（v2）
+  // または旧形式 { videoId: [ { t: 開始秒, text: 行 } ] }。無い・読めない場合は空のまま
+  var transcripts = {};
   var owned = loadOwned();
 
   function $(id) { return document.getElementById(id); }
@@ -371,6 +373,9 @@
   function teaserLines(videoId, title, durationSec) {
     var titleLines = splitTitle(title);
     var raw = transcripts && Object.prototype.hasOwnProperty.call(transcripts, videoId) ? transcripts[videoId] : null;
+    // SPEC-015: v2 形式（{ summary, lines }）なら lines を使う。summary は今は表示せず保持のみ。
+    // 旧形式（配列）はそのまま使う。どちらでもなければタイトル分割にフォールバック。
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) raw = raw.lines;
     if (!Array.isArray(raw)) return titleLines;
     var seen = {}, cands = [];
     raw.forEach(function (row) {
@@ -828,6 +833,7 @@
   }
 
   // SPEC-014: 文字起こしは任意。無い・読めない・形式が違う場合は空のまま（タイトル3分割にフォールバック）。
+  // SPEC-015: 値は v2（{ summary, lines }）・旧形式（配列）のどちらでもよい（teaserLines で判別）。
   function loadTranscripts() {
     return fetch("data/transcripts.json", { cache: "no-cache" })
       .then(function (res) { return res.ok ? res.json() : {}; })
