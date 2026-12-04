@@ -197,7 +197,7 @@
   function renderZukan() {
     var have = videos.filter(function (v) { return owned[v.id]; }).length;
     var pct = videos.length ? Math.floor((have / videos.length) * 1000) / 10 : 0;
-    $("progress").textContent = "所持 " + have + " / " + videos.length + " 枚（所持率 " + pct + "%）";
+    $("progress").textContent = "所持 " + have + " / " + videos.length + " 回分（所持率 " + pct + "%）";
 
     var keep = currentFilter();
     var parents = {};
@@ -901,7 +901,7 @@
     });
 
     var gen = data.generatedAt ? new Date(data.generatedAt).toLocaleString("ja-JP") : "-";
-    $("meta").textContent = "収録 " + videos.length + " 枚 ／ データ更新 " + gen;
+    $("meta").textContent = "収録 " + videos.length + " 回分 ／ データ更新 " + gen;
     // 出現率はデータに存在するレア度だけで按分して表示する（drawOne と同じ計算。SPEC-011 で全 LR なら「LR 100%」）。
     var present = RATES.filter(function (r) { return (byRarity[r.rarity] || []).length > 0; });
     var sum = present.reduce(function (s, r) { return s + r.rate; }, 0);
