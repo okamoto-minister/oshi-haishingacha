@@ -556,7 +556,8 @@
     ov.appendChild(canvas);
     var ctx = canvas.getContext && canvas.getContext("2d");
     if (!ctx) return function () {};
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // SPEC-016: 全画面 canvas の負荷を下げるため DPR 上限を 1.5 にする
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     var w = window.innerWidth, h = window.innerHeight;
     canvas.width = w * dpr; canvas.height = h * dpr;
     ctx.scale(dpr, dpr);
@@ -580,17 +581,38 @@
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     }
-    function star(x, y, s, rot, c, a) {
-      ctx.save();
-      ctx.translate(x, y); ctx.rotate(rot);
-      ctx.fillStyle = rgba(c, a);
-      ctx.shadowColor = rgba(c, a * 0.9); ctx.shadowBlur = s * 1.6;
-      ctx.beginPath();
+    // SPEC-016: 星ごとの影ぼかし（canvas の shadow）をやめ、色ごとに「にじみ＋星形」を一度だけ小さな canvas に描いておき、
+    // 毎フレームは drawImage で貼るだけにする（見た目はほぼ同じで描画コストが大きく下がる）。
+    var SPR_R = 24, SPR_HALF = SPR_R * 3, sprites = {};
+    function sprite(c) {
+      var key = c.join(",");
+      if (sprites[key]) return sprites[key];
+      var sc = document.createElement("canvas");
+      sc.width = sc.height = SPR_HALF * 2;
+      var g2 = sc.getContext("2d");
+      g2.translate(SPR_HALF, SPR_HALF);
+      var halo = g2.createRadialGradient(0, 0, 0, 0, 0, SPR_R * 2.6);
+      halo.addColorStop(0, rgba(c, 0.55));
+      halo.addColorStop(0.35, rgba(c, 0.22));
+      halo.addColorStop(1, rgba(c, 0));
+      g2.fillStyle = halo;
+      g2.beginPath(); g2.arc(0, 0, SPR_R * 2.6, 0, Math.PI * 2); g2.fill();
+      g2.fillStyle = rgba(c, 1);
+      g2.beginPath();
       for (var k = 0; k < 8; k++) {
-        var r = k % 2 === 0 ? s : s * 0.16, ang = k * Math.PI / 4;
-        ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+        var r = k % 2 === 0 ? SPR_R : SPR_R * 0.16, ang = k * Math.PI / 4;
+        g2.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
       }
-      ctx.closePath(); ctx.fill();
+      g2.closePath(); g2.fill();
+      sprites[key] = sc;
+      return sc;
+    }
+    function star(x, y, s, rot, c, a) {
+      var img = sprite(c), d = SPR_HALF * 2 * (s / SPR_R);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.translate(x, y); ctx.rotate(rot);
+      ctx.drawImage(img, -d / 2, -d / 2, d, d);
       ctx.restore();
     }
     var start = performance.now() + delay, raf = 0, stopped = false;
