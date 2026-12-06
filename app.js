@@ -1,46 +1,23 @@
 // 子兎白にぃと配信ガチャ（ビルド不要の素の JS）
 // データは data/videos.json・data/recommendations.json・data/transcripts.json を読むだけ。
-// 所持記録は localStorage に保存し、サーバー送信はしない。
+// SPEC-018: ガチャタブ・単発引きと「所持」の概念は撤去。図鑑は全カードを通常表示する。
 (function () {
   "use strict";
 
-  // レア度ごとの出現率（%）。レア度を決めてから、そのレア度の中から1件を均等に選ぶ。
-  var RATES = [
-    { rarity: "LR", rate: 0.5 },
-    { rarity: "UR", rate: 1.5 },
-    { rarity: "SSR", rate: 6 },
-    { rarity: "SR", rate: 12 },
-    { rarity: "R", rate: 30 },
-    { rarity: "N", rate: 50 }
-  ];
-  var ORDER = RATES.map(function (r) { return r.rarity; });
+  // レア度の並び順（図鑑の並べ替えと有効なレア度の判定に使う）
+  var ORDER = ["LR", "UR", "SSR", "SR", "R", "N"];
   var BONUS_LABEL = { uta: "歌ってみた", guest: "ゲスト・コラボ", zensei: "前世名義" };
-  var STORAGE_KEY = "oshi-haishingacha:owned:v1";
 
   var videos = [];
   var byId = {};
-  var byRarity = {};
   var labels = {};
+  // SPEC-018: { videoId: [紹介日, ...] }（recommendations.json に載っている動画。新しい日付順）
+  var recDates = {};
   // SPEC-014/015: { videoId: { summary: 要約, lines: [ { t: 秒, text: 紹介ライン } ] } }（v2）
   // または旧形式 { videoId: [ { t: 開始秒, text: 行 } ] }。無い・読めない場合は空のまま
   var transcripts = {};
-  var owned = loadOwned();
 
   function $(id) { return document.getElementById(id); }
-
-  function loadOwned() {
-    try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      var obj = raw ? JSON.parse(raw) : {};
-      return obj && typeof obj === "object" ? obj : {};
-    } catch (e) {
-      return {};
-    }
-  }
-
-  function saveOwned() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(owned)); } catch (e) { /* 保存不可でも動作は続ける */ }
-  }
 
   function label(key) { return key ? (labels[key] || key) : ""; }
   function fmtNum(n) { return Number(n || 0).toLocaleString("ja-JP"); }
@@ -55,34 +32,6 @@
     return id ? "https://i.ytimg.com/vi/" + encodeURIComponent(id) + "/hqdefault.jpg" : "assets/sample-thumb.svg";
   }
   function watchUrl(id) { return "https://www.youtube.com/watch?v=" + encodeURIComponent(id); }
-
-  // ---- ガチャ ----------------------------------------------------------------
-
-  // データに存在しないレア度は抽選対象から外し、残りの出現率で按分する。
-  function drawOne() {
-    var pool = RATES.filter(function (r) { return (byRarity[r.rarity] || []).length > 0; });
-    var total = pool.reduce(function (s, r) { return s + r.rate; }, 0);
-    var x = Math.random() * total;
-    var chosen = pool[pool.length - 1];
-    for (var i = 0; i < pool.length; i++) {
-      x -= pool[i].rate;
-      if (x < 0) { chosen = pool[i]; break; }
-    }
-    var list = byRarity[chosen.rarity];
-    return list[Math.floor(Math.random() * list.length)];
-  }
-
-  function pullOne() {
-    if (!videos.length) return;
-    var v = drawOne();
-    var isNew = !owned[v.id];
-    owned[v.id] = (owned[v.id] || 0) + 1;
-    saveOwned();
-    var box = $("results");
-    box.innerHTML = "";
-    box.appendChild(cardEl(v, { isNew: isNew, large: true }));
-    renderZukan();
-  }
 
   // ---- カード ----------------------------------------------------------------
 
@@ -103,56 +52,40 @@
     return p;
   }
 
+  // opt.rec が true なら、おすすめ済みの動画に「おすすめ」印と紹介日を付ける（SPEC-018。図鑑で使用）。
   function cardEl(v, opt) {
     opt = opt || {};
-    var card = el("article", "card rc-" + v.rarity + (opt.locked ? " locked" : "") + (opt.large ? " large" : ""));
+    var card = el("article", "card rc-" + v.rarity + (opt.large ? " large" : ""));
 
     var img = el("img");
     img.src = v.thumbnail || "assets/sample-thumb.svg";
     img.alt = "";
     img.loading = "lazy";
-    // 所持・未所持を問わずサムネイルから動画へ飛べる（SPEC-005）
     var link = el("a", "thumb");
     link.href = v.url;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    if (opt.locked) link.setAttribute("aria-label", "YouTubeで見る（未所持）");
     link.appendChild(img);
-    if (opt.locked) link.appendChild(el("span", "play", "▶"));
     card.appendChild(link);
 
     var body = el("div", "body");
-    if (opt.locked) {
-      var lb = el("div", "badges");
-      lb.appendChild(el("span", "badge r-" + v.rarity, v.rarity));
-      body.appendChild(lb);
-    } else {
-      body.appendChild(badges(v));
-    }
-    if (opt.isNew) body.firstChild.appendChild(el("span", "new", "NEW"));
+    var bw = badges(v);
+    var dates = opt.rec ? recDates[v.id] : null;
+    if (dates && dates.length) bw.appendChild(el("span", "tag rec", "おすすめ"));
+    body.appendChild(bw);
 
-    body.appendChild(el("p", "title", opt.locked ? "？？？" : v.title));
-    if (!opt.locked) {
-      var bn = bonusEl(v);
-      if (bn) body.appendChild(bn);
-    }
+    body.appendChild(el("p", "title", v.title));
+    var bn = bonusEl(v);
+    if (bn) body.appendChild(bn);
+    if (dates && dates.length) body.appendChild(el("p", "rec-date", "紹介日: " + dates.join("・")));
 
     var sub = el("div", "sub");
-    if (!opt.locked) {
-      sub.appendChild(el("span", null, fmtNum(v.viewCount) + " 回再生"));
-      var a = el("a", null, "YouTube");
-      a.href = v.url;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      sub.appendChild(a);
-    } else {
-      var la = el("a", "yt-link", "▶ YouTubeで見る");
-      la.href = v.url;
-      la.target = "_blank";
-      la.rel = "noopener noreferrer";
-      sub.appendChild(la);
-    }
-    if (opt.count) sub.appendChild(el("span", null, "×" + opt.count));
+    sub.appendChild(el("span", null, fmtNum(v.viewCount) + " 回再生"));
+    var a = el("a", null, "YouTube");
+    a.href = v.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    sub.appendChild(a);
     body.appendChild(sub);
     card.appendChild(body);
     return card;
@@ -168,15 +101,12 @@
   }
 
   function countText(list) {
-    var have = list.filter(function (v) { return owned[v.id]; }).length;
-    return "所持 " + have + " / 全 " + list.length;
+    return list.length + " 件";
   }
 
   function currentFilter() {
     var f = $("filter").value;
-    var ownedOnly = $("ownedOnly").checked;
     return function (v) {
-      if (ownedOnly && !owned[v.id]) return false;
       if (!f) return true;
       var kv = f.split(":");
       return kv[0] === "maker" ? v.maker === kv[1] : v.project === kv[1];
@@ -186,8 +116,7 @@
   function cardsBox(list) {
     var box = el("div", "cards");
     sortCards(list).forEach(function (v) {
-      var n = owned[v.id] || 0;
-      box.appendChild(cardEl(v, { locked: !n, count: n }));
+      box.appendChild(cardEl(v, { rec: true }));
     });
     return box;
   }
@@ -195,10 +124,6 @@
   var openGroups = {};
 
   function renderZukan() {
-    var have = videos.filter(function (v) { return owned[v.id]; }).length;
-    var pct = videos.length ? Math.floor((have / videos.length) * 1000) / 10 : 0;
-    $("progress").textContent = "所持 " + have + " / " + videos.length + " 回分（所持率 " + pct + "%）";
-
     var keep = currentFilter();
     var parents = {};
     videos.forEach(function (v) {
@@ -285,7 +210,6 @@
     addGroup("メーカー", "maker", makers);
     addGroup("企画", "project", projects);
     sel.addEventListener("change", renderZukan);
-    $("ownedOnly").addEventListener("change", renderZukan);
   }
 
   // ---- 今日のおすすめ -----------------------------------------------------------
@@ -530,7 +454,7 @@
     var title = el("div", "god-title");
     title.appendChild(el("span", "god-kicker", isLive === true ? "GOD STREAM" : "GOD VIDEO"));
     title.appendChild(el("span", "god-text", godWord(isLive)));
-    title.appendChild(el("span", "god-sub", "推しは引くもの"));
+    title.appendChild(el("span", "god-sub", "世界を照らす一条の光"));
     ov.appendChild(title);
     return runParticles(canvas, 1050);
   }
@@ -789,12 +713,6 @@
 
     btn.addEventListener("click", function () {
       btn.disabled = true;
-      var isNew = !owned[r.videoId];
-      if (byId[r.videoId]) {
-        owned[r.videoId] = (owned[r.videoId] || 0) + 1;
-        saveOwned();
-      }
-      renderZukan();
       slot.innerHTML = "";
       var b = el("div", "card-back charging god");
       b.appendChild(el("span", null, "？"));
@@ -802,7 +720,7 @@
       var rv = recVideo(r);
       godPull(function () {
         slot.innerHTML = "";
-        var card = cardEl(rv, { isNew: isNew, large: true });
+        var card = cardEl(rv, { large: true });
         card.classList.add("god-card");
         if (!reducedMotion()) card.classList.add("reveal");
         slot.appendChild(card);
@@ -871,6 +789,10 @@
       .catch(function () { return []; })
       .then(function (raw) {
         var recs = validRecs(raw);
+        // SPEC-018: 図鑑のおすすめ印用に、動画ごとの紹介日（新しい順）をまとめる
+        recDates = {};
+        recs.forEach(function (r) { (recDates[r.videoId] = recDates[r.videoId] || []).push(r.date); });
+        renderZukan();
         renderToday(recs);
         renderPast(recs);
       });
@@ -894,35 +816,16 @@
     videos = (data.videos || []).filter(function (v) { return ORDER.indexOf(v.rarity) >= 0; });
     labels = data.seriesLabels || {};
     byId = {};
-    byRarity = {};
-    videos.forEach(function (v) {
-      byId[v.id] = v;
-      (byRarity[v.rarity] = byRarity[v.rarity] || []).push(v);
-    });
+    videos.forEach(function (v) { byId[v.id] = v; });
 
     var gen = data.generatedAt ? new Date(data.generatedAt).toLocaleString("ja-JP") : "-";
     $("meta").textContent = "収録 " + videos.length + " 回分 ／ データ更新 " + gen;
-    // 出現率はデータに存在するレア度だけで按分して表示する（drawOne と同じ計算。SPEC-011 で全 LR なら「LR 100%」）。
-    var present = RATES.filter(function (r) { return (byRarity[r.rarity] || []).length > 0; });
-    var sum = present.reduce(function (s, r) { return s + r.rate; }, 0);
-    $("rates").textContent = present.length ?
-      "出現率: " + present.map(function (r) { return r.rarity + " " + (Math.round(r.rate / sum * 1000) / 10) + "%"; }).join(" / ") : "";
-
-    var ok = videos.length > 0;
-    $("pull1").disabled = !ok;
-    if (!ok) $("meta").textContent += "（カードがありません）";
+    if (!videos.length) $("meta").textContent += "（カードがありません）";
     setupFilter();
     renderZukan();
   }
 
   setupTabs();
-  $("pull1").addEventListener("click", pullOne);
-  $("reset").addEventListener("click", function () {
-    if (!confirm("所持記録をリセットしますか？")) return;
-    owned = {};
-    saveOwned();
-    renderZukan();
-  });
 
   fetch("data/videos.json", { cache: "no-cache" })
     .then(function (res) {
