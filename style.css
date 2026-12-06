@@ -24,7 +24,7 @@ header, main, footer { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
 header { padding-top: 18px; }
 h1 { font-size: 1.5rem; margin: 0 0 4px; }
 h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing: 0.05em; }
-.meta, .rates, .progress, footer, .date { font-size: 0.85rem; color: var(--muted); }
+.meta, footer, .date { font-size: 0.85rem; color: var(--muted); }
 .empty { color: var(--muted); }
 
 /* 今日のおすすめ */
@@ -301,14 +301,12 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
 }
 .tab.active { color: var(--text); border-bottom-color: var(--accent); font-weight: bold; }
 
-/* ガチャ */
-.actions { display: flex; gap: 12px; margin: 18px 0 8px; }
+/* 引くボタン（今日のおすすめ） */
 .pull {
   flex: 0 1 320px; padding: 16px; font-size: 1.15rem; font-weight: bold; border: none;
   border-radius: 12px; background: linear-gradient(90deg, #b06fc4, #6f8fe0); color: #fff; cursor: pointer;
 }
 .pull:disabled { background: #4a4152; color: #8d8296; cursor: default; }
-.result { margin: 12px 0 24px; max-width: 640px; }
 
 /* カード */
 .cards {
@@ -328,16 +326,7 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
 }
 .card.large .title { font-size: 1.15rem; -webkit-line-clamp: unset; }
 .card .sub { font-size: 0.8rem; color: var(--muted); margin-top: auto; display: flex; justify-content: space-between; gap: 6px; }
-.card .new { color: #ff7aa8; font-weight: bold; font-size: 0.8rem; }
-.card.locked img { filter: grayscale(1) brightness(0.35); }
-.card.locked .title { color: #6f6578; }
 .card .thumb { position: relative; }
-.card.locked .thumb .play {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  font-size: 1.8rem; color: rgba(255, 255, 255, 0.75); text-shadow: 0 1px 4px #000; pointer-events: none;
-}
-.card.locked .thumb:hover img, .card.locked .thumb:focus-visible img { filter: grayscale(1) brightness(0.55); }
-.card.locked .yt-link { color: #ff7a7a; text-decoration: underline; }
 .bonus { margin: 0; font-size: 0.75rem; color: #ffd27a; }
 
 .badges { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
@@ -356,6 +345,9 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
 .tag.series { color: var(--text); }
 .tag.maker { border-color: #4f8a6e; color: #9fe0bf; }
 .tag.project { border-color: #8a6a3f; color: #f0c98a; }
+/* SPEC-018: おすすめ済みの印と紹介日 */
+.tag.rec { border-color: #ff7aa8; background: rgba(255, 122, 168, 0.15); color: #ffb3cd; font-weight: bold; }
+.card .rec-date { margin: 0; font-size: 0.75rem; color: #ffb3cd; }
 
 /* 図鑑 */
 .filters { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; font-size: 0.9rem; color: var(--muted); margin-bottom: 12px; }
@@ -375,5 +367,4 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
 .past-title a { color: var(--text); font-weight: 600; text-decoration: none; }
 @media (max-width: 560px) { .past-item { grid-template-columns: 1fr; } }
 
-.reset button { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; color: var(--muted); cursor: pointer; }
 footer { padding: 8px 16px 28px; }
