@@ -13,44 +13,28 @@
   </header>
 
   <main>
-    <section class="today" aria-labelledby="today-label">
-      <h2 id="today-label">今日のおすすめ</h2>
-      <div id="today" class="today-body"><p class="empty">読み込み中…</p></div>
-    </section>
-
     <nav class="tabs">
-      <button type="button" class="tab active" data-view="gacha">ガチャ</button>
-      <button type="button" class="tab" data-view="zukan">図鑑</button>
+      <button type="button" class="tab active" data-view="zukan">図鑑</button>
       <button type="button" class="tab" data-view="past">過去のおすすめ</button>
     </nav>
 
-    <section id="view-gacha" class="view">
-      <div class="actions">
-        <button type="button" id="pull1" class="pull" disabled>1回引く</button>
-      </div>
-      <p class="rates" id="rates"></p>
-      <div id="results" class="result"></div>
-    </section>
-
-    <section id="view-zukan" class="view" hidden>
+    <section id="view-zukan" class="view">
       <p class="progress" id="progress"></p>
       <div class="filters">
         <label>絞り込み
           <select id="filter"><option value="">すべて</option></select>
         </label>
-        <label><input type="checkbox" id="ownedOnly"> 所持のみ</label>
       </div>
       <div id="zukan" class="groups"></div>
-      <p class="reset"><button type="button" id="reset">所持記録をリセット</button></p>
     </section>
 
     <section id="view-past" class="view" hidden>
-      <ol id="past" class="past"></ol>
+      <ol id="past" class="past"><li class="empty">読み込み中…</li></ol>
     </section>
   </main>
 
   <footer>
-    <p>非公式のファン制作ガチャです。記録はこのブラウザ（localStorage）にのみ保存されます。</p>
+    <p>非公式のファン制作サイトです。</p>
   </footer>
 
   <script src="app.js"></script>

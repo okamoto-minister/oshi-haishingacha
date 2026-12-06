@@ -24,273 +24,15 @@ header, main, footer { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
 header { padding-top: 18px; }
 h1 { font-size: 1.5rem; margin: 0 0 4px; }
 h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing: 0.05em; }
-.meta, .rates, .progress, footer, .date { font-size: 0.85rem; color: var(--muted); }
+.meta, .progress, footer, .date { font-size: 0.85rem; color: var(--muted); }
 .empty { color: var(--muted); }
 
-/* 今日のおすすめ */
-.today { margin: 16px 0 8px; padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
-.today-body { display: grid; gap: 16px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
-.today-body > .empty { grid-column: 1 / -1; margin: 0; }
-.today-thumb img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; display: block; background: #000; }
-.today-info { display: flex; flex-direction: column; gap: 8px; }
-.today-info .date { margin: 0; }
-.today-title { font-size: 1.25rem; margin: 0; line-height: 1.4; }
-.today-title a { color: var(--text); text-decoration: none; }
-.today-title a:hover { text-decoration: underline; }
+/* おすすめ（過去のおすすめ一覧・図鑑のおすすめ印） */
 .reason { margin: 0; white-space: pre-wrap; }
 .highlight { margin: 0; color: #ffd27a; font-size: 0.92rem; }
 .watch {
   align-self: flex-start; margin-top: 4px; padding: 8px 14px; border-radius: 8px;
   background: #e0405e; color: #fff; text-decoration: none; font-weight: bold; font-size: 0.9rem;
-}
-@media (max-width: 720px) { .today-body { grid-template-columns: 1fr; } }
-
-/* 今日のおすすめガチャ（SPEC-004） */
-.today-slot { min-width: 0; }
-.today-slot .card { margin: 0; }
-.today-info .today-pull { align-self: flex-start; flex: none; width: 100%; max-width: 320px; }
-.drawn { margin: 0; font-weight: bold; color: var(--accent); }
-.card-back {
-  aspect-ratio: 16 / 9; border-radius: 12px; display: flex; align-items: center; justify-content: center;
-  background: repeating-linear-gradient(45deg, #2a2433 0 12px, #241f2c 12px 24px); border: 2px dashed var(--line);
-  font-size: 3rem; font-weight: bold; color: #5b5066;
-}
-.card-back.charging { animation: charge 1.2s ease-in forwards; border-style: solid; }
-.card-back.glow-SSR { --glow: #d39614; }
-.card-back.glow-UR  { --glow: #d0457a; }
-.card-back.glow-LR  { --glow: #c58ae0; }
-@keyframes charge {
-  0%   { transform: scale(1); box-shadow: 0 0 0 transparent; }
-  30%  { transform: scale(1.02) rotate(-1deg); }
-  60%  { transform: scale(1.03) rotate(1deg); }
-  100% { transform: scale(1.06); box-shadow: 0 0 40px var(--glow, #8ab4ff); border-color: var(--glow, #8ab4ff); color: #fff; }
-}
-.card.reveal { animation: reveal 0.6s ease-out; }
-@keyframes reveal {
-  0%   { opacity: 0; transform: rotateY(90deg) scale(0.9); }
-  100% { opacity: 1; transform: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .card-back.charging, .card.reveal { animation: none; }
-}
-
-/* 今日のおすすめ：常時神引き演出（SPEC-006、SPEC-008 でモダン化）
-   色は白〜金（--god-gold）＋差し色ラベンダー（--god-accent）のみ。点滅・シェイク・虹色は使わない。
-   SPEC-009 で前段にティザーを追加し、SPEC-010 でティザー1回を約1秒に延ばして全体は約5.9秒。
-   SPEC-011 でティザー1回を約1.4秒に延ばし全体は約7.1秒。
-   SPEC-012 でティザー1回を約2.8秒（全体約11.3秒）にし、キラキラを光の点が曲線をなぞる軌跡型（.god-trail canvas）に変更。
-   タイムライン: 0–8.4s ティザー×3（2.8s ずつ：拡大サムネのパン＋セリフ＋軌跡キラキラ）/ 8.4s サムネ全体 /
-   8.7s〜 神引き本体（以下はここを0とした SPEC-008 の約2.6秒: 0.2–1.05s 光のタメと収束 / 1.05s ブルーム＋リング＋粒子 / 1.3s〜 タイトル / 2.6s 退場→カード着地） */
-:root { --god-gold: 255, 214, 140; --god-white: 255, 250, 240; --god-accent: 200, 170, 255; }
-.card-back.god {
-  --glow: rgb(var(--god-gold)); border-style: solid; border-color: rgba(var(--god-gold), 0.7); color: #fff;
-  animation: godcharge 1.6s cubic-bezier(.45, 0, .55, 1) infinite alternate;
-}
-@keyframes godcharge {
-  from { transform: scale(1); box-shadow: 0 0 18px rgba(var(--god-gold), 0.25); }
-  to   { transform: scale(1.03); box-shadow: 0 0 46px rgba(var(--god-gold), 0.55), 0 0 90px rgba(var(--god-accent), 0.25); }
-}
-.god-overlay {
-  position: fixed; inset: 0; z-index: 1000; overflow: hidden; cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-  animation: godin 0.45s cubic-bezier(.22, 1, .36, 1) both;
-}
-.god-overlay.out { animation: godout 0.45s cubic-bezier(.4, 0, .2, 1) forwards; }
-@keyframes godin { from { opacity: 0; } to { opacity: 1; } }
-@keyframes godout { to { opacity: 0; transform: scale(1.04); } }
-.god-veil {
-  position: absolute; inset: 0;
-  background: radial-gradient(ellipse at 50% 50%, rgba(30, 24, 42, 0.92) 0%, rgba(10, 8, 16, 0.96) 55%, rgba(4, 3, 8, 0.98) 100%);
-}
-.god-rays {
-  position: absolute; left: 50%; top: 50%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax;
-  background: repeating-conic-gradient(from 0deg, rgba(var(--god-white), 0.10) 0 1.2deg, transparent 1.2deg 9deg);
-  -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 20%, transparent 55%);
-  mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 20%, transparent 55%);
-  filter: blur(3px); opacity: 0; transform: rotate(0deg) scale(0.6);
-  animation: godrays 2.6s cubic-bezier(.22, 1, .36, 1) forwards;
-}
-@keyframes godrays {
-  0%, 38% { opacity: 0; transform: rotate(0deg) scale(0.6); }
-  48% { opacity: 1; }
-  100% { opacity: 0.55; transform: rotate(24deg) scale(1); }
-}
-.god-particles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.god-converge {
-  position: absolute; left: 50%; top: 50%; width: 70vmin; height: 70vmin; margin: -35vmin 0 0 -35vmin; border-radius: 50%;
-  border: 1px solid rgba(var(--god-gold), 0.5); box-shadow: 0 0 24px rgba(var(--god-gold), 0.25), inset 0 0 24px rgba(var(--god-gold), 0.2);
-  opacity: 0; animation: godconverge 1.05s cubic-bezier(.55, 0, .9, .4) 0.15s forwards;
-}
-@keyframes godconverge {
-  0% { opacity: 0; transform: scale(1.6); }
-  30% { opacity: 0.9; }
-  100% { opacity: 0; transform: scale(0.05); }
-}
-.god-core {
-  position: absolute; left: 50%; top: 50%; width: 18vmin; height: 18vmin; margin: -9vmin 0 0 -9vmin; border-radius: 50%;
-  background: radial-gradient(circle, rgb(var(--god-white)) 0%, rgba(var(--god-gold), 0.9) 28%, rgba(var(--god-gold), 0.25) 55%, transparent 70%);
-  filter: blur(2px); opacity: 0;
-  animation: godcore 2.6s cubic-bezier(.4, 0, .2, 1) forwards;
-}
-@keyframes godcore {
-  0% { opacity: 0; transform: scale(0.05); }
-  12% { opacity: 0.9; transform: scale(0.12); }
-  34% { opacity: 1; transform: scale(0.38); }   /* タメ：ゆっくり膨らむ */
-  40% { opacity: 1; transform: scale(0.26); }   /* 一瞬吸い込む */
-  46% { opacity: 1; transform: scale(2.4); }    /* 解放 */
-  70% { opacity: 0.35; transform: scale(3.2); }
-  100% { opacity: 0; transform: scale(3.6); }
-}
-.god-ring {
-  position: absolute; left: 50%; top: 50%; width: 40vmin; height: 40vmin; margin: -20vmin 0 0 -20vmin; border-radius: 50%;
-  border: 2px solid rgba(var(--god-white), 0.9);
-  box-shadow: 0 0 30px rgba(var(--god-gold), 0.8), inset 0 0 30px rgba(var(--god-gold), 0.5);
-  opacity: 0; animation: godring 1.2s cubic-bezier(.16, 1, .3, 1) 1.05s forwards;
-}
-.god-ring.r2 { border-color: rgba(var(--god-accent), 0.8); box-shadow: 0 0 30px rgba(var(--god-accent), 0.6); animation-delay: 1.15s; animation-duration: 1.4s; }
-@keyframes godring {
-  0% { opacity: 1; transform: scale(0.1); }
-  100% { opacity: 0; transform: scale(4.5); }
-}
-.god-bloom {
-  position: absolute; inset: -20%; pointer-events: none; opacity: 0;
-  background: radial-gradient(circle at 50% 50%, rgba(var(--god-white), 0.95) 0%, rgba(var(--god-gold), 0.55) 22%, rgba(var(--god-accent), 0.18) 45%, transparent 65%);
-  animation: godbloom 1.3s cubic-bezier(.16, 1, .3, 1) 1.02s forwards;
-}
-@keyframes godbloom {
-  0% { opacity: 0; transform: scale(0.4); }
-  12% { opacity: 0.9; }
-  100% { opacity: 0.12; transform: scale(1.3); }
-}
-.god-title {
-  position: relative; display: flex; flex-direction: column; align-items: center; gap: 1.4vmin;
-  text-align: center; pointer-events: none;
-}
-.god-kicker, .god-sub {
-  font-weight: 300; text-transform: uppercase; color: rgba(var(--god-white), 0.7); opacity: 0;
-}
-.god-kicker {
-  font-size: clamp(0.65rem, 1.6vw, 0.85rem); letter-spacing: 0.6em; padding-left: 0.6em;
-  animation: godrise 0.9s cubic-bezier(.22, 1, .36, 1) 1.45s forwards;
-}
-.god-text {
-  font-size: min(18vw, 8.5rem); font-weight: 200; line-height: 1.1;
-  letter-spacing: 0.32em; padding-left: 0.32em; /* 字間ぶんの右寄りを打ち消す */
-  background: linear-gradient(180deg, rgb(var(--god-white)) 20%, rgb(var(--god-gold)) 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 0 24px rgba(var(--god-gold), 0.45));
-  opacity: 0; animation: godtitle 1.4s cubic-bezier(.16, 1, .3, 1) 1.25s forwards;
-}
-@keyframes godtitle {
-  0% { opacity: 0; letter-spacing: 0.7em; padding-left: 0.7em; }
-  100% { opacity: 0.92; letter-spacing: 0.32em; padding-left: 0.32em; }
-}
-.god-sub {
-  font-size: clamp(0.75rem, 2vw, 1rem); letter-spacing: 0.45em; padding-left: 0.45em; text-transform: none;
-  animation: godrise 0.9s cubic-bezier(.22, 1, .36, 1) 1.65s forwards;
-}
-.god-sub::before, .god-sub::after {
-  content: ""; display: inline-block; width: 2.2em; height: 1px; vertical-align: middle; margin: 0 1em;
-  background: linear-gradient(90deg, transparent, rgba(var(--god-gold), 0.8), transparent);
-}
-@keyframes godrise {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: none; }
-}
-/* SPEC-009 ティザー: サムネイルの一部を超拡大してゆっくりパン。拡大位置は固定パターン（z0 左上寄り / z1 中央 / z2 右下寄り）。
-   画像解析はしないので、何が映るかはサムネイル次第。 */
-.god-zoom {
-  position: absolute; inset: 0; overflow: hidden; pointer-events: none;
-  animation: godzoomfade 2.8s linear both;
-}
-.god-zoom::after { /* 文字が読めるよう周辺と中央を少し落とす */
-  content: ""; position: absolute; inset: 0;
-  background:
-    linear-gradient(180deg, transparent 32%, rgba(6, 4, 12, 0.62) 44%, rgba(6, 4, 12, 0.62) 56%, transparent 68%),
-    radial-gradient(ellipse at 50% 50%, rgba(8, 6, 14, 0.2) 0%, rgba(4, 3, 8, 0.75) 100%);
-}
-.god-zoom img {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-  filter: saturate(1.05) contrast(1.05);
-  animation-timing-function: cubic-bezier(.25, .1, .25, 1); animation-fill-mode: both;
-}
-.god-zoom.z0 img { transform-origin: 22% 26%; animation-name: godpan0; }
-.god-zoom.z1 img { transform-origin: 50% 46%; animation-name: godpan1; }
-.god-zoom.z2 img { transform-origin: 78% 74%; animation-name: godpan2; }
-@keyframes godpan0 { from { transform: scale(3.4) translate(2.5%, 1.5%); } to { transform: scale(3.6) translate(-2.5%, -1%); } }
-@keyframes godpan1 { from { transform: scale(3.0) translate(0, 3%); } to { transform: scale(3.2) translate(0, -3%); } }
-@keyframes godpan2 { from { transform: scale(3.4) translate(-2.5%, -1.5%); } to { transform: scale(3.6) translate(2.5%, 1%); } }
-@keyframes godzoomfade {
-  0% { opacity: 0; } 10% { opacity: 1; } 92% { opacity: 1; } 100% { opacity: 0; }
-}
-/* セリフ: SPEC-008 のタイポ踏襲（細め・字間広め・余白多め）。
-   SPEC-010: 1秒のうち約0.12秒で現れ、約0.78秒は完全に表示したまま、最後の約0.1秒で消える。
-   SPEC-011: 1回を1.4秒に延長（JS で animation-duration を TEASE_MS に合わせる）。
-   SPEC-012: 1回を2.8秒に延長。約0.34秒で現れ、約2.2秒は完全に表示したまま、最後の約0.28秒で消える。 */
-.god-line {
-  position: absolute; left: 50%; top: 50%; width: min(84vw, 900px); transform: translate(-50%, -50%);
-  text-align: center; pointer-events: none;
-  animation: godline 2.8s cubic-bezier(.22, 1, .36, 1) both;
-}
-.god-line span {
-  display: inline-block; padding: 0 0.6em;
-  font-size: clamp(1.35rem, 6.2vw, 2.8rem); font-weight: 300; line-height: 1.6;
-  letter-spacing: 0.22em; color: rgb(var(--god-white)); word-break: break-word;
-  text-shadow: 0 0 14px rgba(var(--god-gold), 0.6), 0 0 2px rgba(0, 0, 0, 0.9), 0 2px 14px rgba(0, 0, 0, 0.8);
-}
-@keyframes godline {
-  0%   { opacity: 0; letter-spacing: 0.4em; }
-  12%  { opacity: 1; letter-spacing: 0.22em; }
-  90%  { opacity: 1; }
-  100% { opacity: 0; }
-}
-/* SPEC-012 キラキラ（軌跡型）: JS が canvas に描く。ここでは重ね順だけ指定する。 */
-.god-trail { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
-/* 全体表示: サムネイル全体を見せ、光の収束とブルームに溶けていく */
-.god-full {
-  position: absolute; left: 50%; top: 50%; width: min(86vw, 720px); aspect-ratio: 16 / 9;
-  transform: translate(-50%, -50%); pointer-events: none;
-}
-.god-full img {
-  width: 100%; height: 100%; object-fit: cover; border-radius: 10px; display: block;
-  box-shadow: 0 0 0 1px rgba(var(--god-gold), 0.35), 0 0 60px rgba(var(--god-gold), 0.25);
-  animation: godfull 1.8s cubic-bezier(.22, 1, .36, 1) both;
-}
-@keyframes godfull {
-  0%   { opacity: 0; transform: scale(1.12); }
-  16%  { opacity: 1; transform: scale(1); }
-  62%  { opacity: 0.9; transform: scale(0.99); }
-  82%  { opacity: 0.22; transform: scale(0.97); }
-  100% { opacity: 0.14; transform: scale(0.97); }
-}
-/* カードは静かに着地し、金の縁と穏やかな光だけを残す */
-.today .card.god-card {
-  border: 1px solid transparent; position: relative; overflow: hidden;
-  background: linear-gradient(var(--panel-2), var(--panel-2)) padding-box,
-    linear-gradient(135deg, rgba(var(--god-white), 0.95), rgb(var(--god-gold)) 40%, rgba(var(--god-accent), 0.8) 100%) border-box;
-  /* SPEC-016: 発光は静止した box-shadow（無限アニメーションをやめ、演出後の再描画を止める） */
-  box-shadow: 0 0 0 1px rgba(var(--god-gold), 0.25), 0 12px 50px rgba(var(--god-gold), 0.26), 0 0 80px rgba(var(--god-accent), 0.1);
-}
-.today .card.god-card::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(115deg, transparent 35%, rgba(var(--god-white), 0.28) 50%, transparent 65%);
-  transform: translateX(-120%); animation: godsheen 1.1s cubic-bezier(.4, 0, .2, 1) 0.7s forwards;
-}
-.today .card.god-card.reveal { animation: godsettle 0.8s cubic-bezier(.16, 1, .3, 1); }
-@keyframes godsettle {
-  0%   { opacity: 0; transform: translateY(-14px) scale(1.06); }
-  60%  { opacity: 1; }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes godsheen { to { transform: translateX(120%); } }
-.today .drawn {
-  font-size: 1.15rem; font-weight: 300; letter-spacing: 0.3em;
-  background: linear-gradient(180deg, rgb(var(--god-white)), rgb(var(--god-gold)));
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-}
-@media (prefers-reduced-motion: reduce) {
-  .card-back.god, .card.god-card, .card.god-card.reveal, .today .card.god-card::after { animation: none; }
-  .today .card.god-card::after { display: none; }
 }
 
 /* タブ */
@@ -301,20 +43,7 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
 }
 .tab.active { color: var(--text); border-bottom-color: var(--accent); font-weight: bold; }
 
-/* ガチャ */
-.actions { display: flex; gap: 12px; margin: 18px 0 8px; }
-.pull {
-  flex: 0 1 320px; padding: 16px; font-size: 1.15rem; font-weight: bold; border: none;
-  border-radius: 12px; background: linear-gradient(90deg, #b06fc4, #6f8fe0); color: #fff; cursor: pointer;
-}
-.pull:disabled { background: #4a4152; color: #8d8296; cursor: default; }
-.result { margin: 12px 0 24px; max-width: 640px; }
-
 /* カード */
-.cards {
-  display: grid; gap: 14px; margin: 12px 0 18px;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-}
 .card {
   background: var(--panel-2); border-radius: 12px; overflow: hidden; border: 2px solid var(--line);
   display: flex; flex-direction: column;
@@ -326,19 +55,10 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
   font-size: 0.95rem; font-weight: 600; margin: 0; overflow: hidden; display: -webkit-box;
   -webkit-line-clamp: 3; -webkit-box-orient: vertical;
 }
-.card.large .title { font-size: 1.15rem; -webkit-line-clamp: unset; }
 .card .sub { font-size: 0.8rem; color: var(--muted); margin-top: auto; display: flex; justify-content: space-between; gap: 6px; }
-.card .new { color: #ff7aa8; font-weight: bold; font-size: 0.8rem; }
-.card.locked img { filter: grayscale(1) brightness(0.35); }
-.card.locked .title { color: #6f6578; }
-.card .thumb { position: relative; }
-.card.locked .thumb .play {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  font-size: 1.8rem; color: rgba(255, 255, 255, 0.75); text-shadow: 0 1px 4px #000; pointer-events: none;
-}
-.card.locked .thumb:hover img, .card.locked .thumb:focus-visible img { filter: grayscale(1) brightness(0.55); }
-.card.locked .yt-link { color: #ff7a7a; text-decoration: underline; }
 .bonus { margin: 0; font-size: 0.75rem; color: #ffd27a; }
+.rec-mark { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.78rem; color: var(--muted); }
+.rec-badge { font-weight: bold; padding: 0 7px; border-radius: 4px; background: #e0405e; color: #fff; }
 
 .badges { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .badge { font-weight: bold; font-size: 0.8rem; padding: 0 7px; border-radius: 4px; color: #fff; }
@@ -373,7 +93,9 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--accent); letter-spacing:
 .past-thumb img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; display: block; background: #000; }
 .past-info p { margin: 0 0 4px; }
 .past-title a { color: var(--text); font-weight: 600; text-decoration: none; }
+.past-info { display: flex; flex-direction: column; }
+.past-info .highlight { margin: 0 0 4px; }
+.today-mark { margin-left: 8px; padding: 0 7px; border-radius: 4px; background: var(--accent); color: #fff; font-weight: bold; font-size: 0.78rem; }
 @media (max-width: 560px) { .past-item { grid-template-columns: 1fr; } }
 
-.reset button { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; color: var(--muted); cursor: pointer; }
 footer { padding: 8px 16px 28px; }
