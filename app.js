@@ -430,7 +430,14 @@
     ov.appendChild(zoom);
     if (line) {
       var t = el("div", "god-line");
-      t.appendChild(el("span", null, line));
+      // SPEC-019: text 内の改行（\n）はその位置で改行して描画する。改行なしは従来どおり。
+      var span = el("span");
+      var parts = String(line).split(/\r?\n/);
+      for (var j = 0; j < parts.length; j++) {
+        if (j > 0) span.appendChild(document.createElement("br"));
+        span.appendChild(document.createTextNode(parts[j]));
+      }
+      t.appendChild(span);
       t.style.animationDuration = TEASE_MS + "ms";
       ov.appendChild(t);
     }
